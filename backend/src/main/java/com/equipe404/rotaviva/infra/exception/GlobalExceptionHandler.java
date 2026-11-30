@@ -44,7 +44,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> invalidBody(MethodArgumentNotValidException exception) {
         Map<String, String> fieldErrors = new TreeMap<>();
         exception.getBindingResult().getFieldErrors().forEach(fieldError ->
-                fieldErrors.putIfAbsent(fieldError.getField(), fieldError.getDefaultMessage()));
+                fieldErrors.putIfAbsent(fieldError.getField(),
+                        fieldError.isBindingFailure() ? "valor inválido" : fieldError.getDefaultMessage()));
         String message = fieldErrors.isEmpty()
                 ? "A requisição contém dados inválidos"
                 : fieldErrors.entrySet().stream()

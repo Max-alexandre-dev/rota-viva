@@ -1,6 +1,7 @@
 package com.equipe404.rotaviva.core.inventory.mapper;
 
 import com.equipe404.rotaviva.core.inventory.dto.StockBalanceResponse;
+import com.equipe404.rotaviva.core.inventory.dto.StockMovementHistoryResponse;
 import com.equipe404.rotaviva.core.inventory.dto.StockMovementResponse;
 import com.equipe404.rotaviva.core.inventory.entity.StockBalance;
 import com.equipe404.rotaviva.core.inventory.entity.StockMovement;
@@ -26,4 +27,6 @@ public interface InventoryMapper {
     @Mapping(target = "createdAt", source = "movement.createdAt")
     @Mapping(target = "balance", source = "balance")
     StockMovementResponse toResponse(StockMovement movement, StockBalance balance);
+
+    StockMovementHistoryResponse toHistoryResponse(StockMovement movement, Long coordinatorId);
 }

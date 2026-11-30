@@ -4,6 +4,7 @@ import com.equipe404.rotaviva.core.inventory.controller.InventoryController;
 import com.equipe404.rotaviva.core.operations.dto.OperationResult;
 import com.equipe404.rotaviva.core.transfers.dto.TransferCreateRequest;
 import com.equipe404.rotaviva.core.transfers.dto.TransferDecisionRequest;
+import com.equipe404.rotaviva.core.transfers.dto.TransferEventResponse;
 import com.equipe404.rotaviva.core.transfers.dto.TransferResponse;
 import com.equipe404.rotaviva.core.transfers.dto.TransferSuggestionRequest;
 import com.equipe404.rotaviva.core.transfers.dto.TransferSuggestionResponse;
@@ -173,6 +174,20 @@ public class TransferController {
             @Parameter(description = "ID da transferência") @PathVariable UUID id,
             @Valid @RequestBody TransferDecisionRequest request) {
         return respond(service.cancel(idempotencyKey, id, request));
+    }
+
+    @GetMapping("/transfers/{id}/events")
+    @Operation(operationId = "listTransferEvents", summary = "Consulta o histórico de eventos da transferência",
+            description = "Eventos em ordem cronológica, com autoria (nula até a autenticação) e dados do evento.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Eventos da transferência"),
+            @ApiResponse(responseCode = "400", description = "ID não é um UUID válido",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "Transferência inexistente",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public List<TransferEventResponse> events(@Parameter(description = "ID da transferência") @PathVariable UUID id) {
+        return service.events(id);
     }
 
     @GetMapping("/transfers")

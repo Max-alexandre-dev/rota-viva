@@ -1,8 +1,6 @@
 package com.equipe404.rotaviva.core.transfers.service;
 
-import com.equipe404.rotaviva.core.inventory.dto.StockBalanceResponse;
 import com.equipe404.rotaviva.core.inventory.entity.StockBalanceId;
-import com.equipe404.rotaviva.core.inventory.service.InventoryService;
 import com.equipe404.rotaviva.core.needs.dto.NeedResponse;
 import com.equipe404.rotaviva.core.needs.service.NeedService;
 import com.equipe404.rotaviva.core.transfers.dto.TransferSuggestion;
@@ -38,7 +36,6 @@ public class TransferSuggestionService {
             .thenComparing(Origin::centerId);
 
     private final NeedService needService;
-    private final InventoryService inventoryService;
 
     @Transactional(readOnly = true)
     public TransferSuggestionResponse suggest(TransferSuggestionRequest request) {
@@ -48,13 +45,13 @@ public class TransferSuggestionService {
                 need -> new StockBalanceId(need.centerId(), need.resourceId()), Function.identity()));
 
         Map<UUID, List<Origin>> originsByResource = new HashMap<>();
-        for (StockBalanceResponse balance : inventoryService.listBalances(null, request.resourceId())) {
-            NeedResponse need = needByBalance.get(new StockBalanceId(balance.centerId(), balance.resourceId()));
-            Origin origin = toOrigin(balance, need);
-            if (origin != null) {
-                originsByResource.computeIfAbsent(balance.resourceId(), key -> new ArrayList<>()).add(origin);
+        needService.offerableByBalance(request.resourceId()).forEach((id, offerable) -> {
+            NeedResponse need = needByBalance.get(id);
+            if (offerable > 0 && (need == null || need.indicators().physicalDeficit() == 0)) {
+                originsByResource.computeIfAbsent(id.resourceId(), key -> new ArrayList<>()).add(
+                        new Origin(id.centerId(), need == null ? 0 : need.minimumReserve(), offerable));
             }
-        }
+        });
 
         List<NeedResponse> destinations = needs.stream()
                 .filter(need -> need.indicators().plannableDeficit() > 0)
@@ -83,17 +80,6 @@ public class TransferSuggestionService {
             }
         }
         return new TransferSuggestionResponse(List.copyOf(suggestions));
-    }
-
-    private static Origin toOrigin(StockBalanceResponse balance, NeedResponse need) {
-        if (need == null) {
-            int offerable = Math.max(0, balance.available());
-            return offerable > 0 ? new Origin(balance.centerId(), 0, offerable) : null;
-        }
-        if (need.indicators().physicalDeficit() > 0 || need.indicators().offerable() <= 0) {
-            return null;
-        }
-        return new Origin(balance.centerId(), need.minimumReserve(), need.indicators().offerable());
     }
 
     private static String reason(Origin origin, NeedResponse destination, int deficit) {

@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.TreeMap;
@@ -55,6 +57,14 @@ public class ProcessedOperationService {
         }
         T body = objectMapper.convertValue(operation.getOutcome(), type);
         return OperationStart.replayed(new OperationResult<>(body, operation.getResponseStatus(), true));
+    }
+
+    @Transactional(readOnly = true)
+    public Map<UUID, Long> authors(Collection<UUID> operationIds) {
+        Map<UUID, Long> authors = new HashMap<>();
+        repository.findAllById(operationIds)
+                .forEach(operation -> authors.put(operation.getOperationId(), operation.getCoordinatorId()));
+        return authors;
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

@@ -49,6 +49,11 @@ public class ResourceService {
 
     /** Usado por outras funcionalidades para validar referências sem acessar o repositório de recursos. */
     @Transactional(readOnly = true)
+    public long count() {
+        return repository.count();
+    }
+
+    @Transactional(readOnly = true)
     public void ensureExists(UUID id) {
         if (!repository.existsById(id)) {
             throw new ResourceNotFoundException(id);
