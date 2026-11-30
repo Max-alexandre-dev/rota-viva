@@ -3,9 +3,13 @@ server:
 spring:
   application:
     name: rota-viva-backend
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/rota_viva}
-    username: ${DB_USERNAME}
+    url: ${DB_URL:jdbc:postgresql://pg-1d264128-tobem.a.aivencloud.com:10460/defaultdb?sslmode=require}
+    username: ${DB_USERNAME:avnadmin}
     password: ${DB_PASSWORD}
   jpa:
     open-in-view: false
