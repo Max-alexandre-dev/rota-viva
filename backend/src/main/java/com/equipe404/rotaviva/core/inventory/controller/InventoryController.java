@@ -1,11 +1,14 @@
 package com.equipe404.rotaviva.core.inventory.controller;
 
 import com.equipe404.rotaviva.core.inventory.dto.StockBalanceResponse;
+import com.equipe404.rotaviva.core.inventory.dto.StockMovementHistoryResponse;
+import com.equipe404.rotaviva.core.inventory.dto.StockMovementQuery;
 import com.equipe404.rotaviva.core.inventory.dto.StockMovementRequest;
 import com.equipe404.rotaviva.core.inventory.dto.StockMovementResponse;
 import com.equipe404.rotaviva.core.inventory.service.InventoryService;
 import com.equipe404.rotaviva.core.operations.dto.OperationResult;
 import com.equipe404.rotaviva.infra.exception.ApiError;
+import com.equipe404.rotaviva.infra.pagination.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
@@ -17,6 +20,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -55,6 +59,22 @@ public class InventoryController {
             @Parameter(description = "Filtra pelo centro") @RequestParam(required = false) UUID centerId,
             @Parameter(description = "Filtra pelo recurso") @RequestParam(required = false) UUID resourceId) {
         return service.listBalances(centerId, resourceId);
+    }
+
+    @GetMapping("/stock-movements")
+    @Operation(operationId = "listStockMovements", summary = "Consulta o histórico de movimentações",
+            description = "Filtros opcionais por centro, recurso, tipo e período; ordenado pela data de registro "
+                    + "(padrão DESC) e paginado (padrão 20 itens).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Página de movimentações"),
+            @ApiResponse(responseCode = "400", description = "Filtro, período ou paginação inválidos",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "Centro ou recurso do filtro inexistente",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public PageResponse<StockMovementHistoryResponse> listStockMovements(
+            @Valid @ParameterObject StockMovementQuery query) {
+        return service.listMovements(query);
     }
 
     @PostMapping("/stock-movements")

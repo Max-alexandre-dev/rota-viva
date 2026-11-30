@@ -13,6 +13,7 @@ import com.equipe404.rotaviva.core.operations.service.ProcessedOperationService;
 import com.equipe404.rotaviva.core.resources.service.ResourceService;
 import com.equipe404.rotaviva.core.transfers.dto.TransferCreateRequest;
 import com.equipe404.rotaviva.core.transfers.dto.TransferDecisionRequest;
+import com.equipe404.rotaviva.core.transfers.dto.TransferEventResponse;
 import com.equipe404.rotaviva.core.transfers.dto.TransferResponse;
 import com.equipe404.rotaviva.core.transfers.entity.Transfer;
 import com.equipe404.rotaviva.core.transfers.entity.TransferEvent;
@@ -32,6 +33,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -134,6 +136,28 @@ public class TransferService {
                     "quantityReleased", transfer.getQuantity(),
                     "originReservedAfter", originAfter.reserved()));
         });
+    }
+
+    @Transactional(readOnly = true)
+    public List<TransferEventResponse> events(UUID transferId) {
+        if (!repository.existsById(transferId)) {
+            throw new TransferNotFoundException(transferId);
+        }
+        List<TransferEvent> events = eventRepository.findAllByTransferIdOrderByCreatedAtAscIdAsc(transferId);
+        Map<UUID, Long> authors = operations.authors(events.stream().map(TransferEvent::getOperationId).toList());
+        return events.stream().map(event -> new TransferEventResponse(event.getId(), event.getEventType(),
+                event.getOperationId(), authors.get(event.getOperationId()), event.getMetadata(),
+                event.getCreatedAt())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<TransferStatus, Long> countByStatus() {
+        Map<TransferStatus, Long> counts = new EnumMap<>(TransferStatus.class);
+        for (TransferStatus status : TransferStatus.values()) {
+            counts.put(status, 0L);
+        }
+        repository.countByStatus().forEach(count -> counts.put(count.status(), count.count()));
+        return counts;
     }
 
     private OperationResult<TransferResponse> decide(UUID operationId, UUID transferId, OperationCommand command,

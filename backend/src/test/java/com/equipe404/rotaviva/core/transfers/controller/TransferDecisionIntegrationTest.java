@@ -210,6 +210,32 @@ class TransferDecisionIntegrationTest {
                 .andExpect(jsonPath("$.message", containsString("Idempotency-Key")));
     }
 
+    @Test
+    void exposesEventHistoryInOrderWithoutInternalData() throws Exception {
+        UUID transfer = propose(a, b, 50);
+        UUID approveKey = UUID.randomUUID();
+        approve(approveKey, transfer).andExpect(status().isOk());
+        cancel(UUID.randomUUID(), transfer, "Rota interditada").andExpect(status().isOk());
+
+        mockMvc.perform(get(TRANSFERS + "/{id}/events", transfer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].type").value("CRIADA"))
+                .andExpect(jsonPath("$[0].metadata.quantity").value(50))
+                .andExpect(jsonPath("$[1].type").value("APROVADA"))
+                .andExpect(jsonPath("$[1].operationId").value(approveKey.toString()))
+                .andExpect(jsonPath("$[1].metadata.originOfferableBefore").value(80))
+                .andExpect(jsonPath("$[1].metadata.destinationPlannableDeficitBefore").value(100))
+                .andExpect(jsonPath("$[1].metadata.originReservedAfter").value(50))
+                .andExpect(jsonPath("$[1].coordinatorId").isEmpty())
+                .andExpect(jsonPath("$[1].createdAt").exists())
+                .andExpect(jsonPath("$[1].requestHash").doesNotExist())
+                .andExpect(jsonPath("$[2].type").value("CANCELADA"))
+                .andExpect(jsonPath("$[2].metadata.reason").value("Rota interditada"));
+
+        mockMvc.perform(get(TRANSFERS + "/{id}/events", UUID.randomUUID())).andExpect(status().isNotFound());
+    }
+
     private List<String> events(UUID transfer) {
         return jdbc.queryForList("select event_type from transfer_events where transfer_id = ? "
                 + "order by created_at, id", String.class, transfer);
