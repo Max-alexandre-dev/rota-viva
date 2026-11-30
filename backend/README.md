@@ -15,8 +15,10 @@ API REST do Rota Viva.
 
 ## Documentação da API (Swagger)
 
-- Swagger UI: http://localhost:8080/swagger-ui.html
-- OpenAPI JSON: http://localhost:8080/v3/api-docs
+| Ambiente | Swagger UI | OpenAPI JSON |
+|---|---|---|
+| Produção (Azure) | https://rotavida-hegwf3b6cshth7hu.chilecentral-01.azurewebsites.net/swagger-ui/index.html | https://rotavida-hegwf3b6cshth7hu.chilecentral-01.azurewebsites.net/v3/api-docs |
+| Local | http://localhost:8080/swagger-ui.html | http://localhost:8080/v3/api-docs |
 
 Os endpoints ficam em `/api/v1`. POSTs que alteram estoque ou transferências exigem o header `Idempotency-Key` (UUID).
 
