@@ -21,9 +21,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -99,6 +102,23 @@ public class NeedService {
         return repository.findByCenterIdAndResourceId(centerId, resourceId).isPresent()
                 ? indicators(centerId, resourceId).plannableDeficit()
                 : 0;
+    }
+
+    @Transactional(readOnly = true)
+    public Map<StockBalanceId, Integer> offerableByBalance(UUID resourceId) {
+        Map<StockBalanceId, Need> needs = (resourceId == null ? repository.findAll()
+                : repository.findAllByResourceId(resourceId)).stream()
+                .collect(Collectors.toMap(need -> new StockBalanceId(need.getCenterId(), need.getResourceId()),
+                        Function.identity()));
+        Map<StockBalanceId, Integer> offerable = new HashMap<>();
+        for (StockBalanceResponse balance : inventoryService.listBalances(null, resourceId)) {
+            StockBalanceId id = new StockBalanceId(balance.centerId(), balance.resourceId());
+            Need need = needs.get(id);
+            offerable.put(id, calculator.calculate(balance.onHand(), balance.reserved(), 0,
+                    need == null ? 0 : need.getTarget(),
+                    need == null ? 0 : need.getMinimumReserve()).offerable());
+        }
+        return offerable;
     }
 
     private NeedIndicators indicators(UUID centerId, UUID resourceId) {
