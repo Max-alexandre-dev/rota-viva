@@ -91,6 +91,18 @@ Criar somente as pastas utilizadas. Enums ficam em `enums`; não criar interface
 
 **Resultado esperado:** saldo rastreável e sem lançamentos duplicados. Não oferecer edição direta do saldo nem exclusão de movimentações como CRUD comum.
 
+**Situação:** implementada em `core/inventory` e `core/operations`, com `GET /api/v1/inventory` (filtros opcionais `centerId` e `resourceId`; disponível = físico − reservado) e `POST /api/v1/stock-movements` (contrato `1.3.0`).
+
+- Movimentação: `ENTRADA` exige quantidade positiva; `AJUSTE` soma uma diferença diferente de zero. Motivo obrigatório. O reservado não é alterado.
+- Saldo inicial: criado zerado na primeira movimentação com `insert ... on conflict do nothing`, seguido de bloqueio de linha (`PESSIMISTIC_WRITE`); o saldo também tem `@Version`.
+- Idempotência: cabeçalho obrigatório `Idempotency-Key` (UUID), gerado pelo front-end ao iniciar a ação e reenviado em novas tentativas, é a PK de `processed_operations`. O hash SHA-256 cobre ação e dados em JSON com chaves ordenadas. Repetição idêntica devolve o resultado guardado com `Idempotent-Replayed: true`; conteúdo ou alvo diferente retorna `409`. Somente operações bem-sucedidas são registradas: uma tentativa recusada é desfeita e a chave pode ser reenviada.
+- `ProcessedOperationService` é compartilhado (propagação `MANDATORY`, sem endpoints) e será reutilizado pelas transferências.
+- Autoria: `processed_operations.coordinator_id` fica nulo até a etapa 11. Com o JWT, preencher com a identidade autenticada, incluí-la no hash do comando e tornar a coluna obrigatória.
+- Contagem abaixo do reservado (P03): recusada com `409` até a política ser definida. Físico negativo também retorna `409`.
+- Testes: unidade da entidade e do hash, API em H2 e `InventoryServicePostgresConcurrencyTest` (concorrência na criação do saldo, mesma chave em paralelo, chave reutilizada para alvos diferentes e ajustes concorrentes com rollback). Este último só roda com `TEST_DB_URL` apontando para um PostgreSQL isolado, pois recria o schema, por exemplo `TEST_DB_URL=jdbc:postgresql://postgres:5432/rota_viva_test mvn test`.
+
+Pendências: política P03, retenção de `processed_operations`, permissões (etapa 11), consulta de movimentações (etapa 10) e reserva mínima na disponibilidade ofertável (etapa 7).
+
 ## Etapa 7 — Necessidades e reserva mínima
 
 **Depende de:** saldo existente para centro/recurso.

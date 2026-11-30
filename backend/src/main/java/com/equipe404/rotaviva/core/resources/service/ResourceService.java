@@ -47,6 +47,14 @@ public class ResourceService {
         return mapper.toResponse(repository.saveAndFlush(resource));
     }
 
+    /** Usado por outras funcionalidades para validar referências sem acessar o repositório de recursos. */
+    @Transactional(readOnly = true)
+    public void ensureExists(UUID id) {
+        if (!repository.existsById(id)) {
+            throw new ResourceNotFoundException(id);
+        }
+    }
+
     private Resource find(UUID id) {
         return repository.findById(id).orElseThrow(() -> new ResourceNotFoundException(id));
     }

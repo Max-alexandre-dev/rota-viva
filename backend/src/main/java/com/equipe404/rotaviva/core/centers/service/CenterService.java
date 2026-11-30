@@ -48,6 +48,14 @@ public class CenterService {
         return mapper.toResponse(repository.saveAndFlush(center));
     }
 
+    /** Usado por outras funcionalidades para validar referências sem acessar o repositório de centros. */
+    @Transactional(readOnly = true)
+    public void ensureExists(UUID id) {
+        if (!repository.existsById(id)) {
+            throw new CenterNotFoundException(id);
+        }
+    }
+
     private Center find(UUID id) {
         return repository.findById(id).orElseThrow(() -> new CenterNotFoundException(id));
     }
