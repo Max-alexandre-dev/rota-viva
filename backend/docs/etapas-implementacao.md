@@ -170,6 +170,23 @@ Pendências: aprovação, rejeição e cancelamento (etapa 9); permissões (etap
 
 **Resultado esperado:** estados e reservas consistentes. Não expor alteração livre de status ou exclusão de transferências como CRUD comum.
 
+**Situação:** implementada em `core/transfers` (contrato `1.6.0`), com `POST /api/v1/transfers/{id}/approve`, `/reject` e `/cancel`, todos com `Idempotency-Key` obrigatória; rejeição e cancelamento exigem `reason`.
+
+- Transições, em `Transfer.transitionTo`: `PROPOSTA → APROVADA | REJEITADA` e `APROVADA → CANCELADA`. Outras retornam `409`.
+- Eventos em `transfer_events` (`CRIADA`, `APROVADA`, `REJEITADA`, `CANCELADA`), cada um com FK para a operação processada e `metadata` em `jsonb`. `event_type` é texto, sem constraint de check.
+- Aprovação, em uma transação:
+  1. Bloqueia a transferência e depois os saldos de origem e destino, em ordem estável (centro, recurso).
+  2. Recalcula o ofertável da origem e o déficit planejável do destino (`NeedService`/`NeedCalculator`). Destino sem necessidade tem déficit 0.
+  3. Reserva na origem (`StockBalance.reserve`) sem alterar o físico.
+  4. Grava status, evento e resultado idempotente juntos.
+  O bloqueio do saldo de destino serializa aprovações de origens diferentes para o mesmo déficit.
+- Rejeição: não altera saldo.
+- Cancelamento: libera a reserva (`StockBalance.release`) uma única vez, garantido pelo bloqueio da transferência e pela transição.
+- Falhas de concorrência viram `409` com mensagem da transferência.
+- Testes em PostgreSQL: disputa pelo ofertável da origem, disputa pelo déficit do destino, aprovação repetida com a mesma chave e cancelamentos simultâneos.
+
+Pendências: retirada e recebimento (fora do escopo atual); permissões (etapa 11); consulta do histórico de eventos (etapa 10).
+
 ## Etapa 10 — Histórico e consultas operacionais
 
 1. Disponibilizar histórico de eventos por transferência e movimentações por centro/recurso, respeitando permissões.

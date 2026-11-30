@@ -5,6 +5,7 @@ import com.equipe404.rotaviva.core.inventory.dto.StockBalanceResponse;
 import com.equipe404.rotaviva.core.inventory.entity.StockBalanceId;
 import com.equipe404.rotaviva.core.inventory.service.InventoryService;
 import com.equipe404.rotaviva.core.needs.dto.NeedCreateRequest;
+import com.equipe404.rotaviva.core.needs.dto.NeedIndicators;
 import com.equipe404.rotaviva.core.needs.dto.NeedResponse;
 import com.equipe404.rotaviva.core.needs.dto.NeedUpdateRequest;
 import com.equipe404.rotaviva.core.needs.entity.Need;
@@ -86,6 +87,30 @@ public class NeedService {
         Need need = find(id);
         mapper.updateEntity(request, need);
         return toResponses(List.of(repository.saveAndFlush(need))).getFirst();
+    }
+
+    @Transactional
+    public int offerable(UUID centerId, UUID resourceId) {
+        return indicators(centerId, resourceId).offerable();
+    }
+
+    @Transactional
+    public int plannableDeficit(UUID centerId, UUID resourceId) {
+        return repository.findByCenterIdAndResourceId(centerId, resourceId).isPresent()
+                ? indicators(centerId, resourceId).plannableDeficit()
+                : 0;
+    }
+
+    private NeedIndicators indicators(UUID centerId, UUID resourceId) {
+        StockBalanceId id = new StockBalanceId(centerId, resourceId);
+        StockBalanceResponse balance = inventoryService.findBalances(List.of(id)).get(id);
+        Need need = repository.findByCenterIdAndResourceId(centerId, resourceId).orElse(null);
+        return calculator.calculate(
+                balance == null ? 0 : balance.onHand(),
+                balance == null ? 0 : balance.reserved(),
+                commitmentService.committedIncoming().getOrDefault(id, 0),
+                need == null ? 0 : need.getTarget(),
+                need == null ? 0 : need.getMinimumReserve());
     }
 
     private Need find(UUID id) {

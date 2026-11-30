@@ -15,6 +15,7 @@ public record InventoryTestData(JdbcTemplate jdbc, CenterRepository centers, Res
                                 CoordinatorRepository coordinators) {
 
     public void clean() {
+        jdbc.update("delete from transfer_events");
         jdbc.update("delete from transfers");
         jdbc.update("delete from needs");
         jdbc.update("delete from stock_movements");

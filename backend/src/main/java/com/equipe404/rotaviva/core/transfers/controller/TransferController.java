@@ -3,6 +3,7 @@ package com.equipe404.rotaviva.core.transfers.controller;
 import com.equipe404.rotaviva.core.inventory.controller.InventoryController;
 import com.equipe404.rotaviva.core.operations.dto.OperationResult;
 import com.equipe404.rotaviva.core.transfers.dto.TransferCreateRequest;
+import com.equipe404.rotaviva.core.transfers.dto.TransferDecisionRequest;
 import com.equipe404.rotaviva.core.transfers.dto.TransferResponse;
 import com.equipe404.rotaviva.core.transfers.dto.TransferSuggestionRequest;
 import com.equipe404.rotaviva.core.transfers.dto.TransferSuggestionResponse;
@@ -41,6 +42,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @Tag(name = "Transferências", description = "Sugestões e propostas de transferência entre centros")
 public class TransferController {
+
+    private static final String IDEMPOTENCY_DESCRIPTION =
+            "UUID gerado pelo cliente para cada operação; reenviar o mesmo em novas tentativas";
 
     private final TransferService service;
     private final TransferSuggestionService suggestionService;
@@ -101,6 +105,76 @@ public class TransferController {
                 .body(result.body());
     }
 
+    @PostMapping("/transfers/{id}/approve")
+    @Operation(operationId = "approveTransfer", summary = "Aprova a proposta e reserva o saldo da origem",
+            description = """
+                    Somente propostas PROPOSTA. Dentro da transação, com bloqueio da transferência e dos saldos de \
+                    origem e destino, recalcula o ofertável da origem (físico − reservado − reserva mínima) e o \
+                    déficit planejável do destino (exige necessidade registrada). Reserva a quantidade na origem \
+                    sem baixar o físico e registra o evento APROVADA. Repetir a mesma `Idempotency-Key` devolve o \
+                    resultado original.""")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Transferência aprovada ou repetição idempotente",
+                    headers = @Header(name = InventoryController.REPLAYED, schema = @Schema(type = "boolean"))),
+            @ApiResponse(responseCode = "400", description = "ID inválido ou cabeçalho ausente",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "Transferência inexistente",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Status não permite aprovação, ofertável ou déficit "
+                    + "planejável insuficiente, chave reutilizada ou conflito concorrente",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ResponseEntity<TransferResponse> approve(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = IDEMPOTENCY_DESCRIPTION)
+            @RequestHeader(InventoryController.IDEMPOTENCY_KEY) UUID idempotencyKey,
+            @Parameter(description = "ID da transferência") @PathVariable UUID id) {
+        return respond(service.approve(idempotencyKey, id));
+    }
+
+    @PostMapping("/transfers/{id}/reject")
+    @Operation(operationId = "rejectTransfer", summary = "Rejeita a proposta",
+            description = "Somente propostas PROPOSTA. Não altera saldo; registra o evento REJEITADA com o motivo.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Transferência rejeitada ou repetição idempotente",
+                    headers = @Header(name = InventoryController.REPLAYED, schema = @Schema(type = "boolean"))),
+            @ApiResponse(responseCode = "400", description = "ID, corpo ou cabeçalho inválido",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "Transferência inexistente",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Status não permite rejeição ou chave reutilizada",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ResponseEntity<TransferResponse> reject(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = IDEMPOTENCY_DESCRIPTION)
+            @RequestHeader(InventoryController.IDEMPOTENCY_KEY) UUID idempotencyKey,
+            @Parameter(description = "ID da transferência") @PathVariable UUID id,
+            @Valid @RequestBody TransferDecisionRequest request) {
+        return respond(service.reject(idempotencyKey, id, request));
+    }
+
+    @PostMapping("/transfers/{id}/cancel")
+    @Operation(operationId = "cancelTransfer", summary = "Cancela a transferência aprovada e libera a reserva",
+            description = "Somente transferências APROVADA. Libera a reserva da origem uma única vez e registra o "
+                    + "evento CANCELADA com o motivo.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Transferência cancelada ou repetição idempotente",
+                    headers = @Header(name = InventoryController.REPLAYED, schema = @Schema(type = "boolean"))),
+            @ApiResponse(responseCode = "400", description = "ID, corpo ou cabeçalho inválido",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "404", description = "Transferência inexistente",
+                    content = @Content(schema = @Schema(implementation = ApiError.class))),
+            @ApiResponse(responseCode = "409", description = "Status não permite cancelamento, chave reutilizada "
+                    + "ou conflito concorrente",
+                    content = @Content(schema = @Schema(implementation = ApiError.class)))
+    })
+    public ResponseEntity<TransferResponse> cancel(
+            @Parameter(in = ParameterIn.HEADER, required = true, description = IDEMPOTENCY_DESCRIPTION)
+            @RequestHeader(InventoryController.IDEMPOTENCY_KEY) UUID idempotencyKey,
+            @Parameter(description = "ID da transferência") @PathVariable UUID id,
+            @Valid @RequestBody TransferDecisionRequest request) {
+        return respond(service.cancel(idempotencyKey, id, request));
+    }
+
     @GetMapping("/transfers")
     @Operation(operationId = "listTransfers", summary = "Lista transferências",
             description = "Mais recentes primeiro. centerId filtra transferências com o centro como origem ou destino.")
@@ -129,5 +203,11 @@ public class TransferController {
     })
     public TransferResponse get(@Parameter(description = "ID da transferência") @PathVariable UUID id) {
         return service.get(id);
+    }
+
+    private static ResponseEntity<TransferResponse> respond(OperationResult<TransferResponse> result) {
+        return ResponseEntity.status(result.status())
+                .header(InventoryController.REPLAYED, String.valueOf(result.replayed()))
+                .body(result.body());
     }
 }

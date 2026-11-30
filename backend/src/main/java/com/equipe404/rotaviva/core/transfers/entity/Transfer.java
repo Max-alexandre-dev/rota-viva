@@ -2,6 +2,7 @@ package com.equipe404.rotaviva.core.transfers.entity;
 
 import com.equipe404.rotaviva.core.inventory.entity.StockBalance;
 import com.equipe404.rotaviva.core.transfers.enums.TransferStatus;
+import com.equipe404.rotaviva.core.transfers.exception.InvalidTransferTransitionException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -93,4 +94,20 @@ public class Transfer {
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    public void checkTransition(TransferStatus target) {
+        boolean allowed = switch (target) {
+            case APROVADA, REJEITADA -> status == TransferStatus.PROPOSTA;
+            case CANCELADA -> status == TransferStatus.APROVADA;
+            case PROPOSTA -> false;
+        };
+        if (!allowed) {
+            throw new InvalidTransferTransitionException(id, status, target);
+        }
+    }
+
+    public void transitionTo(TransferStatus target) {
+        checkTransition(target);
+        status = target;
+    }
 }

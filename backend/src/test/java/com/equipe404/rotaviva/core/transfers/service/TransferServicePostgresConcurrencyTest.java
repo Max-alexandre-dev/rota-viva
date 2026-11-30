@@ -3,10 +3,17 @@ package com.equipe404.rotaviva.core.transfers.service;
 import com.equipe404.rotaviva.core.centers.repository.CenterRepository;
 import com.equipe404.rotaviva.core.coordinators.repository.CoordinatorRepository;
 import com.equipe404.rotaviva.core.inventory.InventoryTestData;
+import com.equipe404.rotaviva.core.needs.dto.NeedCreateRequest;
+import com.equipe404.rotaviva.core.needs.enums.NeedPriority;
+import com.equipe404.rotaviva.core.needs.service.NeedService;
 import com.equipe404.rotaviva.core.operations.dto.OperationResult;
 import com.equipe404.rotaviva.core.resources.repository.ResourceRepository;
 import com.equipe404.rotaviva.core.transfers.dto.TransferCreateRequest;
+import com.equipe404.rotaviva.core.transfers.dto.TransferDecisionRequest;
 import com.equipe404.rotaviva.core.transfers.dto.TransferResponse;
+import com.equipe404.rotaviva.core.transfers.exception.InsufficientOfferableException;
+import com.equipe404.rotaviva.core.transfers.exception.InsufficientPlannableDeficitException;
+import com.equipe404.rotaviva.core.transfers.exception.InvalidTransferTransitionException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,12 +26,15 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.IntFunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -46,6 +56,8 @@ class TransferServicePostgresConcurrencyTest {
 
     @Autowired
     private TransferService service;
+    @Autowired
+    private NeedService needService;
     @Autowired
     private JdbcTemplate jdbc;
     @Autowired
@@ -95,6 +107,123 @@ class TransferServicePostgresConcurrencyTest {
         assertThat(results.stream().filter(result -> !result.replayed())).hasSize(1);
         assertThat(data.count("transfers")).isEqualTo(1);
         assertThat(data.count("processed_operations")).isEqualTo(1);
+    }
+
+    @Test
+    void competingApprovalsNeverReserveBeyondOriginOfferable() throws Exception {
+        UUID water = data.resource("Água");
+        UUID origin = data.center("Origem");
+        data.setOnHand(origin, water, 100);
+        List<UUID> transfers = new ArrayList<>();
+        for (int i = 0; i < THREADS; i++) {
+            UUID destination = data.center("Destino " + i);
+            needService.create(new NeedCreateRequest(destination, water, 1000, 0, NeedPriority.ALTA));
+            transfers.add(propose(origin, destination, water, 20));
+        }
+
+        List<Throwable> errors = race(i -> service.approve(UUID.randomUUID(), transfers.get(i)));
+
+        assertThat(errors.stream().filter(Objects::isNull)).hasSize(5);
+        assertThat(errors.stream().filter(Objects::nonNull))
+                .allMatch(error -> error instanceof InsufficientOfferableException);
+        assertThat(reserved(origin, water)).isEqualTo(100);
+        assertThat(approvedCount()).isEqualTo(5);
+    }
+
+    @Test
+    void competingApprovalsNeverExceedDestinationDeficit() throws Exception {
+        UUID water = data.resource("Água");
+        UUID destination = data.center("Destino");
+        needService.create(new NeedCreateRequest(destination, water, 100, 0, NeedPriority.ALTA));
+        List<UUID> transfers = new ArrayList<>();
+        for (int i = 0; i < THREADS; i++) {
+            UUID origin = data.center("Origem " + i);
+            data.setOnHand(origin, water, 100);
+            transfers.add(propose(origin, destination, water, 30));
+        }
+
+        List<Throwable> errors = race(i -> service.approve(UUID.randomUUID(), transfers.get(i)));
+
+        assertThat(errors.stream().filter(Objects::isNull)).hasSize(3);
+        assertThat(errors.stream().filter(Objects::nonNull))
+                .allMatch(error -> error instanceof InsufficientPlannableDeficitException);
+        assertThat(approvedCount()).isEqualTo(3);
+        assertThat(jdbc.queryForObject("select coalesce(sum(reserved), 0) from stock_balance", Integer.class))
+                .isEqualTo(90);
+    }
+
+    @Test
+    void concurrentApprovalsWithSameKeyReserveOnce() throws Exception {
+        UUID water = data.resource("Água");
+        UUID origin = data.center("Origem");
+        UUID destination = data.center("Destino");
+        data.setOnHand(origin, water, 100);
+        needService.create(new NeedCreateRequest(destination, water, 100, 0, NeedPriority.ALTA));
+        UUID transfer = propose(origin, destination, water, 40);
+        UUID key = UUID.randomUUID();
+
+        List<Throwable> errors = race(i -> service.approve(key, transfer));
+
+        assertThat(errors).allMatch(Objects::isNull);
+        assertThat(reserved(origin, water)).isEqualTo(40);
+        assertThat(jdbc.queryForObject("select count(*) from transfer_events where event_type = 'APROVADA'",
+                Integer.class)).isEqualTo(1);
+    }
+
+    @Test
+    void concurrentCancellationsReleaseReservationOnce() throws Exception {
+        UUID water = data.resource("Água");
+        UUID origin = data.center("Origem");
+        UUID destination = data.center("Destino");
+        data.setOnHand(origin, water, 100);
+        needService.create(new NeedCreateRequest(destination, water, 100, 0, NeedPriority.ALTA));
+        UUID transfer = propose(origin, destination, water, 40);
+        service.approve(UUID.randomUUID(), transfer);
+
+        List<Throwable> errors = race(i -> service.cancel(UUID.randomUUID(), transfer,
+                new TransferDecisionRequest("Cancelamento " + i)));
+
+        assertThat(errors.stream().filter(Objects::isNull)).hasSize(1);
+        assertThat(errors.stream().filter(Objects::nonNull))
+                .allMatch(error -> error instanceof InvalidTransferTransitionException);
+        assertThat(reserved(origin, water)).isZero();
+    }
+
+    private UUID propose(UUID origin, UUID destination, UUID resource, int quantity) {
+        return service.create(UUID.randomUUID(),
+                new TransferCreateRequest(origin, destination, resource, quantity, "Teste")).body().id();
+    }
+
+    private List<Throwable> race(IntFunction<Object> action) throws Exception {
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Object>> futures = new ArrayList<>();
+        for (int i = 0; i < THREADS; i++) {
+            int index = i;
+            futures.add(executor.submit(() -> {
+                start.await();
+                return action.apply(index);
+            }));
+        }
+        start.countDown();
+        List<Throwable> errors = new ArrayList<>();
+        for (Future<Object> future : futures) {
+            try {
+                future.get(30, TimeUnit.SECONDS);
+                errors.add(null);
+            } catch (ExecutionException exception) {
+                errors.add(exception.getCause());
+            }
+        }
+        return errors;
+    }
+
+    private int reserved(UUID center, UUID resource) {
+        return jdbc.queryForObject("select reserved from stock_balance where center_id = ? and resource_id = ?",
+                Integer.class, center, resource);
+    }
+
+    private int approvedCount() {
+        return jdbc.queryForObject("select count(*) from transfers where status = 'APROVADA'", Integer.class);
     }
 
     private static String env(String primary, String fallback) {
