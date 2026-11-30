@@ -1,7 +1,9 @@
 package com.equipe404.rotaviva.core.inventory.entity;
 
 import com.equipe404.rotaviva.core.centers.entity.Center;
+import com.equipe404.rotaviva.core.inventory.exception.InsufficientAvailableStockException;
 import com.equipe404.rotaviva.core.inventory.exception.InsufficientStockException;
+import com.equipe404.rotaviva.core.inventory.exception.ReservationReleaseException;
 import com.equipe404.rotaviva.core.inventory.exception.StockAdjustmentBelowReservedException;
 import com.equipe404.rotaviva.core.inventory.exception.StockQuantityLimitException;
 import com.equipe404.rotaviva.core.resources.entity.Resource;
@@ -51,6 +53,26 @@ public class StockBalance {
 
     public int available() {
         return onHand - reserved;
+    }
+
+    public void reserve(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("A quantidade reservada deve ser positiva");
+        }
+        if (quantity > available()) {
+            throw new InsufficientAvailableStockException(available(), quantity);
+        }
+        reserved += quantity;
+    }
+
+    public void release(int quantity) {
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("A quantidade liberada deve ser positiva");
+        }
+        if (quantity > reserved) {
+            throw new ReservationReleaseException(reserved, quantity);
+        }
+        reserved -= quantity;
     }
 
     public void adjustOnHand(int delta) {

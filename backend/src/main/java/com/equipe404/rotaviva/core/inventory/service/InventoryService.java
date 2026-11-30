@@ -24,6 +24,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -35,6 +37,8 @@ import java.util.stream.Collectors;
 public class InventoryService {
 
     static final int CREATED = 201;
+    private static final Comparator<StockBalanceId> LOCK_ORDER = Comparator
+            .comparing(StockBalanceId::centerId).thenComparing(StockBalanceId::resourceId);
     private static final Sort BALANCE_ORDER = Sort.by("id.centerId", "id.resourceId");
 
     private final StockBalanceRepository balanceRepository;
@@ -121,6 +125,30 @@ public class InventoryService {
     public Map<StockBalanceId, StockBalanceResponse> findBalances(Collection<StockBalanceId> ids) {
         return balanceRepository.findAllById(ids).stream()
                 .collect(Collectors.toMap(StockBalance::getId, mapper::toResponse));
+    }
+
+    @Transactional
+    public Map<StockBalanceId, StockBalanceResponse> lockBalances(Collection<StockBalanceId> ids) {
+        Map<StockBalanceId, StockBalanceResponse> locked = new LinkedHashMap<>();
+        ids.stream().distinct().sorted(LOCK_ORDER)
+                .forEach(id -> locked.put(id, mapper.toResponse(lockBalance(id))));
+        return locked;
+    }
+
+    @Transactional
+    public StockBalanceResponse reserve(StockBalanceId id, int quantity) {
+        StockBalance balance = lockBalance(id);
+        balance.reserve(quantity);
+        balanceRepository.flush();
+        return mapper.toResponse(balance);
+    }
+
+    @Transactional
+    public StockBalanceResponse release(StockBalanceId id, int quantity) {
+        StockBalance balance = lockBalance(id);
+        balance.release(quantity);
+        balanceRepository.flush();
+        return mapper.toResponse(balance);
     }
 
     private StockBalance lockBalance(StockBalanceId id) {
