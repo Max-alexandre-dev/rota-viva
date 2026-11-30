@@ -1,5 +1,7 @@
 package com.equipe404.rotaviva.core.centers.controller;
 
+import com.equipe404.rotaviva.support.AuthenticatedMockMvcConfig;
+import org.springframework.context.annotation.Import;
 import com.equipe404.rotaviva.core.centers.repository.CenterRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Usa o perfil configurado no Maven (H2 por padrao); o schema e criado pelo Hibernate (ddl-auto: update). */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AuthenticatedMockMvcConfig.class)
 class CenterControllerIntegrationTest {
 
     private static final String BASE = "/api/v1/centers";

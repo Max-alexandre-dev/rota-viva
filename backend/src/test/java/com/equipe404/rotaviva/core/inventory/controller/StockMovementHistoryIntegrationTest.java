@@ -1,5 +1,8 @@
 package com.equipe404.rotaviva.core.inventory.controller;
 
+import com.equipe404.rotaviva.support.AuthenticatedMockMvcConfig;
+import com.equipe404.rotaviva.support.TestCoordinators;
+import org.springframework.context.annotation.Import;
 import com.equipe404.rotaviva.core.centers.repository.CenterRepository;
 import com.equipe404.rotaviva.core.coordinators.repository.CoordinatorRepository;
 import com.equipe404.rotaviva.core.inventory.InventoryTestData;
@@ -28,6 +31,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AuthenticatedMockMvcConfig.class)
 class StockMovementHistoryIntegrationTest {
 
     private static final String MOVEMENTS = "/api/v1/stock-movements";
@@ -44,6 +48,8 @@ class StockMovementHistoryIntegrationTest {
     private ResourceRepository resources;
     @Autowired
     private CoordinatorRepository coordinators;
+    @Autowired
+    private TestCoordinators testCoordinators;
 
     private InventoryTestData data;
     private UUID a;
@@ -84,7 +90,7 @@ class StockMovementHistoryIntegrationTest {
                 .andExpect(jsonPath("$.content[1].reason").value("m4"))
                 .andExpect(jsonPath("$.content[0].operationId").exists())
                 .andExpect(jsonPath("$.content[0].createdAt").exists())
-                .andExpect(jsonPath("$.content[0].coordinatorId").isEmpty())
+                .andExpect(jsonPath("$.content[0].coordinatorId").value(testCoordinators.authenticatedId().intValue()))
                 .andExpect(jsonPath("$.content[0].requestHash").doesNotExist())
                 .andExpect(jsonPath("$.content[0].outcome").doesNotExist());
 

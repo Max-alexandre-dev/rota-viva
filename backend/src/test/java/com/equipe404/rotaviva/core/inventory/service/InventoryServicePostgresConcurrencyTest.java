@@ -70,6 +70,7 @@ class InventoryServicePostgresConcurrencyTest {
     private CoordinatorRepository coordinators;
 
     private InventoryTestData data;
+    private Long author;
     private UUID center;
     private UUID resource;
     private ExecutorService executor;
@@ -78,6 +79,7 @@ class InventoryServicePostgresConcurrencyTest {
     void setUp() {
         data = new InventoryTestData(jdbc, centers, resources, coordinators);
         data.clean();
+        author = data.coordinator("autor@example.org");
         center = data.center("Centro A");
         resource = data.resource("Água");
         executor = Executors.newFixedThreadPool(THREADS);
@@ -133,7 +135,7 @@ class InventoryServicePostgresConcurrencyTest {
 
     @Test
     void concurrentAdjustmentsNeverMakeStockNegativeAndFailuresRollBack() throws Exception {
-        service.registerMovement(UUID.randomUUID(), request(center, MovementType.ENTRADA, 10));
+        service.registerMovement(UUID.randomUUID(), author, request(center, MovementType.ENTRADA, 10));
 
         List<Outcome> outcomes = race(i -> request(center, MovementType.AJUSTE, -3), i -> UUID.randomUUID());
 
@@ -162,7 +164,7 @@ class InventoryServicePostgresConcurrencyTest {
             UUID key = keys.apply(i);
             Callable<OperationResult<StockMovementResponse>> call = () -> {
                 start.await();
-                return service.registerMovement(key, request);
+                return service.registerMovement(key, author, request);
             };
             futures.add(executor.submit(call));
         }

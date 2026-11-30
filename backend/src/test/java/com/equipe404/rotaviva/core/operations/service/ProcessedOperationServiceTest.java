@@ -38,7 +38,15 @@ class ProcessedOperationServiceTest {
                 .isNotEqualTo(base);
     }
 
+    @Test
+    void hashChangesWithAuthor() {
+        Map<String, Object> data = Map.of("centerId", center, "quantity", 10);
+
+        assertThat(service.hash(new OperationCommand(OperationAction.STOCK_MOVEMENT, 2L, data)))
+                .isNotEqualTo(service.hash(command(data)));
+    }
+
     private static OperationCommand command(Map<String, Object> data) {
-        return new OperationCommand(OperationAction.STOCK_MOVEMENT, data);
+        return new OperationCommand(OperationAction.STOCK_MOVEMENT, 1L, data);
     }
 }

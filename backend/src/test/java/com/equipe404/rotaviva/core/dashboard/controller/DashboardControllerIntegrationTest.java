@@ -1,5 +1,7 @@
 package com.equipe404.rotaviva.core.dashboard.controller;
 
+import com.equipe404.rotaviva.support.AuthenticatedMockMvcConfig;
+import org.springframework.context.annotation.Import;
 import com.equipe404.rotaviva.core.centers.repository.CenterRepository;
 import com.equipe404.rotaviva.core.coordinators.repository.CoordinatorRepository;
 import com.equipe404.rotaviva.core.inventory.InventoryTestData;
@@ -27,6 +29,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AuthenticatedMockMvcConfig.class)
 class DashboardControllerIntegrationTest {
 
     private static final String SUMMARY = "/api/v1/dashboard/summary";

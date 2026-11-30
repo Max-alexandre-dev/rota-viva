@@ -68,12 +68,14 @@ class TransferServicePostgresConcurrencyTest {
     private CoordinatorRepository coordinators;
 
     private InventoryTestData data;
+    private Long author;
     private ExecutorService executor;
 
     @BeforeEach
     void setUp() {
         data = new InventoryTestData(jdbc, centers, resources, coordinators);
         data.clean();
+        author = data.coordinator("autor@example.org");
         executor = Executors.newFixedThreadPool(THREADS);
     }
 
@@ -93,7 +95,7 @@ class TransferServicePostgresConcurrencyTest {
         for (int i = 0; i < THREADS; i++) {
             futures.add(executor.submit(() -> {
                 start.await();
-                return service.create(key, request);
+                return service.create(key, author, request);
             }));
         }
         start.countDown();
@@ -121,7 +123,7 @@ class TransferServicePostgresConcurrencyTest {
             transfers.add(propose(origin, destination, water, 20));
         }
 
-        List<Throwable> errors = race(i -> service.approve(UUID.randomUUID(), transfers.get(i)));
+        List<Throwable> errors = race(i -> service.approve(UUID.randomUUID(), author, transfers.get(i)));
 
         assertThat(errors.stream().filter(Objects::isNull)).hasSize(5);
         assertThat(errors.stream().filter(Objects::nonNull))
@@ -142,7 +144,7 @@ class TransferServicePostgresConcurrencyTest {
             transfers.add(propose(origin, destination, water, 30));
         }
 
-        List<Throwable> errors = race(i -> service.approve(UUID.randomUUID(), transfers.get(i)));
+        List<Throwable> errors = race(i -> service.approve(UUID.randomUUID(), author, transfers.get(i)));
 
         assertThat(errors.stream().filter(Objects::isNull)).hasSize(3);
         assertThat(errors.stream().filter(Objects::nonNull))
@@ -162,7 +164,7 @@ class TransferServicePostgresConcurrencyTest {
         UUID transfer = propose(origin, destination, water, 40);
         UUID key = UUID.randomUUID();
 
-        List<Throwable> errors = race(i -> service.approve(key, transfer));
+        List<Throwable> errors = race(i -> service.approve(key, author, transfer));
 
         assertThat(errors).allMatch(Objects::isNull);
         assertThat(reserved(origin, water)).isEqualTo(40);
@@ -178,9 +180,9 @@ class TransferServicePostgresConcurrencyTest {
         data.setOnHand(origin, water, 100);
         needService.create(new NeedCreateRequest(destination, water, 100, 0, NeedPriority.ALTA));
         UUID transfer = propose(origin, destination, water, 40);
-        service.approve(UUID.randomUUID(), transfer);
+        service.approve(UUID.randomUUID(), author, transfer);
 
-        List<Throwable> errors = race(i -> service.cancel(UUID.randomUUID(), transfer,
+        List<Throwable> errors = race(i -> service.cancel(UUID.randomUUID(), author, transfer,
                 new TransferDecisionRequest("Cancelamento " + i)));
 
         assertThat(errors.stream().filter(Objects::isNull)).hasSize(1);
@@ -190,7 +192,7 @@ class TransferServicePostgresConcurrencyTest {
     }
 
     private UUID propose(UUID origin, UUID destination, UUID resource, int quantity) {
-        return service.create(UUID.randomUUID(),
+        return service.create(UUID.randomUUID(), author,
                 new TransferCreateRequest(origin, destination, resource, quantity, "Teste")).body().id();
     }
 

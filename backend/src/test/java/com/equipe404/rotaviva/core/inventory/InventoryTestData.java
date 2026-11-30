@@ -2,6 +2,7 @@ package com.equipe404.rotaviva.core.inventory;
 
 import com.equipe404.rotaviva.core.centers.entity.Center;
 import com.equipe404.rotaviva.core.centers.repository.CenterRepository;
+import com.equipe404.rotaviva.core.coordinators.entity.Coordinator;
 import com.equipe404.rotaviva.core.coordinators.repository.CoordinatorRepository;
 import com.equipe404.rotaviva.core.resources.entity.Resource;
 import com.equipe404.rotaviva.core.resources.repository.ResourceRepository;
@@ -28,6 +29,10 @@ public record InventoryTestData(JdbcTemplate jdbc, CenterRepository centers, Res
 
     public UUID center(String name) {
         return centers.saveAndFlush(Center.builder().name(name).region("Região").build()).getId();
+    }
+
+    public Long coordinator(String email) {
+        return coordinators.saveAndFlush(Coordinator.builder().name("Coordenador").email(email).build()).getId();
     }
 
     public UUID resource(String name) {

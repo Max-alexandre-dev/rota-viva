@@ -1,5 +1,7 @@
 package com.equipe404.rotaviva.infra.configuration;
 
+import com.equipe404.rotaviva.support.AuthenticatedMockMvcConfig;
+import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -12,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AuthenticatedMockMvcConfig.class)
 class CorsConfigIntegrationTest {
 
     @Autowired

@@ -1,5 +1,8 @@
 package com.equipe404.rotaviva.core.transfers.controller;
 
+import com.equipe404.rotaviva.support.AuthenticatedMockMvcConfig;
+import com.equipe404.rotaviva.support.TestCoordinators;
+import org.springframework.context.annotation.Import;
 import com.equipe404.rotaviva.core.centers.repository.CenterRepository;
 import com.equipe404.rotaviva.core.coordinators.repository.CoordinatorRepository;
 import com.equipe404.rotaviva.core.inventory.InventoryTestData;
@@ -33,6 +36,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AuthenticatedMockMvcConfig.class)
 class TransferDecisionIntegrationTest {
 
     private static final String TRANSFERS = "/api/v1/transfers";
@@ -49,6 +53,8 @@ class TransferDecisionIntegrationTest {
     private ResourceRepository resources;
     @Autowired
     private CoordinatorRepository coordinators;
+    @Autowired
+    private TestCoordinators testCoordinators;
 
     private InventoryTestData data;
     private UUID a;
@@ -227,7 +233,7 @@ class TransferDecisionIntegrationTest {
                 .andExpect(jsonPath("$[1].metadata.originOfferableBefore").value(80))
                 .andExpect(jsonPath("$[1].metadata.destinationPlannableDeficitBefore").value(100))
                 .andExpect(jsonPath("$[1].metadata.originReservedAfter").value(50))
-                .andExpect(jsonPath("$[1].coordinatorId").isEmpty())
+                .andExpect(jsonPath("$[1].coordinatorId").value(testCoordinators.authenticatedId().intValue()))
                 .andExpect(jsonPath("$[1].createdAt").exists())
                 .andExpect(jsonPath("$[1].requestHash").doesNotExist())
                 .andExpect(jsonPath("$[2].type").value("CANCELADA"))

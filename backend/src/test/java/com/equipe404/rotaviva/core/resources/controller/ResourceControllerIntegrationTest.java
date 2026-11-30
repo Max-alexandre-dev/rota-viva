@@ -1,5 +1,7 @@
 package com.equipe404.rotaviva.core.resources.controller;
 
+import com.equipe404.rotaviva.support.AuthenticatedMockMvcConfig;
+import org.springframework.context.annotation.Import;
 import com.equipe404.rotaviva.core.resources.repository.ResourceRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AuthenticatedMockMvcConfig.class)
 class ResourceControllerIntegrationTest {
 
     private static final String BASE = "/api/v1/resources";

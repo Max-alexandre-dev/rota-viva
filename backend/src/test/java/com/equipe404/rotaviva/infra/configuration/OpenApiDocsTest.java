@@ -1,5 +1,7 @@
 package com.equipe404.rotaviva.infra.configuration;
 
+import com.equipe404.rotaviva.support.AuthenticatedMockMvcConfig;
+import org.springframework.context.annotation.Import;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -14,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AuthenticatedMockMvcConfig.class)
 class OpenApiDocsTest {
 
     @Autowired
@@ -24,7 +27,16 @@ class OpenApiDocsTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("Rota Viva API"))
-                .andExpect(jsonPath("$.info.version").value("1.7.0"))
+                .andExpect(jsonPath("$.info.version").value("1.8.0"))
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.scheme").value("bearer"))
+                .andExpect(jsonPath("$.components.securitySchemes.bearerAuth.bearerFormat").value("JWT"))
+                .andExpect(jsonPath("$.security[0].bearerAuth").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/auth/login']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/coordinators/login'].post.operationId").value("loginCoordinator"))
+                .andExpect(jsonPath("$.paths['/api/v1/coordinators/login'].post.security").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/v1/coordinators'].post.security").isEmpty())
+                .andExpect(jsonPath("$.paths['/api/v1/coordinators/me'].get.parameters").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/stock-movements'].post.parameters.length()").value(1))
                 .andExpect(jsonPath("$.paths['/api/v1/coordinators'].post.operationId").value("createCoordinator"))
                 .andExpect(jsonPath("$.paths['/api/v1/coordinators/{id}'].put.responses['409']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/centers'].post.operationId").value("createCenter"))

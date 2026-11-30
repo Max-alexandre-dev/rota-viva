@@ -1,5 +1,9 @@
 package com.equipe404.rotaviva.core.coordinators.controller;
 
+import com.equipe404.rotaviva.support.AuthenticatedMockMvcConfig;
+import com.equipe404.rotaviva.support.TestCoordinators;
+import com.equipe404.rotaviva.infra.security.AuthAttemptGuard;
+import org.springframework.context.annotation.Import;
 import com.equipe404.rotaviva.core.coordinators.entity.Coordinator;
 import com.equipe404.rotaviva.core.coordinators.repository.CoordinatorRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -29,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Usa o perfil configurado no Maven (H2 por padrao); o schema e criado pelo Hibernate (ddl-auto: update). */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(AuthenticatedMockMvcConfig.class)
 class CoordinatorControllerIntegrationTest {
 
     private static final String BASE = "/api/v1/coordinators";
@@ -39,10 +44,13 @@ class CoordinatorControllerIntegrationTest {
     private ObjectMapper objectMapper;
     @Autowired
     private CoordinatorRepository repository;
+    @Autowired
+    private AuthAttemptGuard attempts;
 
     @BeforeEach
     void cleanDatabase() {
         repository.deleteAll();
+        attempts.clear();
     }
 
     @Test
@@ -50,10 +58,29 @@ class CoordinatorControllerIntegrationTest {
         create("  Ana Souza ", " Ana@Example.ORG ")
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith(BASE + "/" + idOf("ana@example.org"))))
-                .andExpect(jsonPath("$.id").value(idOf("ana@example.org")))
-                .andExpect(jsonPath("$.name").value("Ana Souza"))
-                .andExpect(jsonPath("$.email").value("ana@example.org"))
-                .andExpect(jsonPath("$.createdAt", notNullValue()));
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.accessToken", notNullValue()))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.coordinator.id").value(idOf("ana@example.org")))
+                .andExpect(jsonPath("$.coordinator.name").value("Ana Souza"))
+                .andExpect(jsonPath("$.coordinator.email").value("ana@example.org"))
+                .andExpect(jsonPath("$.coordinator.createdAt", notNullValue()))
+                .andExpect(jsonPath("$..password").isEmpty())
+                .andExpect(jsonPath("$..passwordHash").isEmpty());
+
+        String hash = repository.findByEmail("ana@example.org").orElseThrow().getPasswordHash();
+        org.assertj.core.api.Assertions.assertThat(hash).startsWith("{bcrypt}").doesNotContain("senha-forte-123");
+    }
+
+    @Test
+    void rejectsMissingOrShortPassword() throws Exception {
+        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(body("Ana", "ana@example.org")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("password:")));
+        mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody("Ana", "ana@example.org", "curta")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message", containsString("password:")));
     }
 
     @Test
@@ -88,9 +115,10 @@ class CoordinatorControllerIntegrationTest {
 
         mockMvc.perform(get(BASE))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(2))
-                .andExpect(jsonPath("$[0].id").value(anaId))
-                .andExpect(jsonPath("$[1].id").value(brunoId));
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].email").value(TestCoordinators.EMAIL))
+                .andExpect(jsonPath("$[1].id").value(anaId))
+                .andExpect(jsonPath("$[2].id").value(brunoId));
     }
 
     @Test
@@ -141,7 +169,8 @@ class CoordinatorControllerIntegrationTest {
     }
 
     private ResultActions create(String name, String email) throws Exception {
-        return mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(body(name, email)));
+        return mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON)
+                .content(createBody(name, email, "senha-forte-123")));
     }
 
     private ResultActions update(long id, String name, String email) throws Exception {
@@ -153,13 +182,17 @@ class CoordinatorControllerIntegrationTest {
         String json = create(name, email).andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         JsonNode node = objectMapper.readTree(json);
-        return node.get("id").asLong();
+        return node.get("coordinator").get("id").asLong();
     }
 
     private long idOf(String email) {
         return repository.findAll().stream()
                 .filter(coordinator -> coordinator.getEmail().equals(email))
                 .findFirst().orElseThrow().getId();
+    }
+
+    private String createBody(String name, String email, String password) throws Exception {
+        return objectMapper.writeValueAsString(java.util.Map.of("name", name, "email", email, "password", password));
     }
 
     private String body(String name, String email) throws Exception {
