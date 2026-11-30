@@ -24,7 +24,7 @@ class OpenApiDocsTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("Rota Viva API"))
-                .andExpect(jsonPath("$.info.version").value("1.5.0"))
+                .andExpect(jsonPath("$.info.version").value("1.6.0"))
                 .andExpect(jsonPath("$.paths['/api/v1/coordinators'].post.operationId").value("createCoordinator"))
                 .andExpect(jsonPath("$.paths['/api/v1/coordinators/{id}'].put.responses['409']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/centers'].post.operationId").value("createCenter"))
@@ -41,6 +41,9 @@ class OpenApiDocsTest {
                 .andExpect(jsonPath("$.paths['/api/v1/transfers'].post.operationId").value("createTransfer"))
                 .andExpect(jsonPath("$.paths['/api/v1/transfers/{id}'].get.operationId").value("getTransfer"))
                 .andExpect(jsonPath("$.paths['/api/v1/transfers/{id}'].delete").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/transfers/{id}/approve'].post.operationId").value("approveTransfer"))
+                .andExpect(jsonPath("$.paths['/api/v1/transfers/{id}/reject'].post.operationId").value("rejectTransfer"))
+                .andExpect(jsonPath("$.paths['/api/v1/transfers/{id}/cancel'].post.operationId").value("cancelTransfer"))
                 .andExpect(jsonPath("$.components.schemas.ApiError").exists());
     }
 
