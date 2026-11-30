@@ -196,6 +196,19 @@ Pendências: retirada e recebimento (fora do escopo atual); permissões (etapa 1
 
 **Resultado esperado:** rastreabilidade e consultas coerentes com a operação, sem duplicar fórmulas nos controllers.
 
+**Situação:** implementada (contrato `1.7.0`).
+
+- `GET /api/v1/stock-movements`: histórico paginado (`PageResponse`: `content`, `page`, `size`, `totalElements`, `totalPages`).
+  - Filtros `centerId`, `resourceId`, `type`, `from` e `to` (ISO-8601, inclusivos).
+  - Ordenação por data de registro com `direction` `ASC` ou `DESC` (padrão `DESC`); `page` padrão 0 e `size` de 1 a 100 (padrão 20).
+- `GET /api/v1/transfers/{id}/events`: eventos em ordem cronológica com tipo, operação, autoria e `metadata`.
+- Autoria: `coordinatorId` vem de `processed_operations` por `ProcessedOperationService.authors` e é nulo até a etapa 11. `request_hash`, `outcome` e `response_status` não são expostos.
+- `GET /api/v1/dashboard/summary` (`core/dashboard`): contagem de centros e recursos, transferências por status (com zeros), contagens de necessidades (com déficit planejável e abaixo da reserva mínima) e totais por recurso (físico, reservado, disponível, ofertável, entradas comprometidas, déficit físico e planejável).
+- Cálculos reaproveitados: o ofertável por saldo foi centralizado em `NeedService.offerableByBalance`, usado também pelas sugestões; os déficits vêm de `NeedCalculator`.
+- Erros de conversão em parâmetros de consulta retornam `campo: valor inválido`, sem detalhes internos.
+
+Pendências: permissões nas consultas (etapa 11). `GET /api/v1/transfers` continua lista simples para não quebrar o contrato; paginar exige alinhamento com o front-end. O ofertável total do dashboard soma todos os centros, inclusive destinos com déficit físico.
+
 ## Etapa 11 — Autenticação e autorização JWT
 
 1. Definir autenticação local ou provedor externo conforme [autenticacao-jwt.md](autenticacao-jwt.md).

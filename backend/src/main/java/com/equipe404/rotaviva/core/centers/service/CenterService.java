@@ -50,6 +50,11 @@ public class CenterService {
 
     /** Usado por outras funcionalidades para validar referências sem acessar o repositório de centros. */
     @Transactional(readOnly = true)
+    public long count() {
+        return repository.count();
+    }
+
+    @Transactional(readOnly = true)
     public void ensureExists(UUID id) {
         if (!repository.existsById(id)) {
             throw new CenterNotFoundException(id);
