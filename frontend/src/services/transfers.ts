@@ -1,3 +1,5 @@
+import { apiBaseUrl } from './api'
+
 export type TransferStatus = 'PROPOSTA' | 'APROVADA' | 'REJEITADA' | 'CANCELADA'
 export type StorageMode = 'DEMO_IN_MEMORY' | (string & {})
 
@@ -48,8 +50,6 @@ export class TransferApiError extends Error {
     return this.status === 409 || this.code === 'TRANSFER_CONFLICT'
   }
 }
-
-const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response

@@ -2,10 +2,15 @@ import { createRouter, createWebHistory } from 'vue-router'
 import DashboardView from './views/DashboardView.vue'
 import ModuleView from './views/ModuleView.vue'
 import TransfersView from './views/TransfersView.vue'
+import CentersView from './views/CentersView.vue'
+import ResourcesView from './views/ResourcesView.vue'
+import CoordinatorsView from './views/CoordinatorsView.vue'
 
 const routes = [
   { path: '/', component: DashboardView, meta: { title: 'Visão geral' } },
-  { path: '/centros', component: ModuleView, props: { title: 'Centros de apoio', description: 'Cadastro e acompanhamento dos centros da rede. A implementação de escrita depende do contrato REST.' } },
+  { path: '/centros', component: CentersView, meta: { title: 'Centros de apoio' } },
+  { path: '/recursos', component: ResourcesView, meta: { title: 'Recursos' } },
+  { path: '/coordenadores', component: CoordinatorsView, meta: { title: 'Coordenadores' } },
   { path: '/estoques', component: ModuleView, props: { title: 'Recursos e estoques', description: 'Controle de saldos físicos, reservas e movimentações. Em desenvolvimento.' } },
   { path: '/necessidades', component: ModuleView, props: { title: 'Necessidades', description: 'Metas e prioridades por centro. Em desenvolvimento.' } },
   { path: '/transferencias', component: TransfersView, meta: { title: 'Transferências' } },
