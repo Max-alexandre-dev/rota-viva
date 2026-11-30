@@ -142,6 +142,22 @@ Pendências: `committedIncoming` é sempre 0 até as transferências aprovadas e
 
 **Resultado esperado:** propostas explicáveis e persistidas, sem alteração antecipada de saldo.
 
+**Situação:** implementada em `core/transfers` (contrato `1.5.0`).
+
+- `POST /api/v1/transfer-suggestions` (`resourceId` opcional, `maxSuggestions` de 1 a 100, padrão 10): simulação sem escrita.
+  - Destinos: necessidades com déficit planejável positivo, por prioridade, maior déficit planejável e ID.
+  - Origens: centros sem déficit físico, por maior ofertável e ID (P04). Centros sem necessidade registrada oferecem físico − reservado.
+  - Cada sugestão traz `originOfferable`, `destinationPlannableDeficit`, `destinationPriority` e justificativa textual.
+  - Propostas pendentes não são descontadas; a aprovação revalida.
+- `POST /api/v1/transfers`: cria proposta `PROPOSTA` com `Idempotency-Key` obrigatória.
+  - Origem diferente do destino (`@DifferentCenters`), quantidade positiva e motivo obrigatório.
+  - Garante os saldos de origem e destino (FKs compostas para `stock_balance`), sem alterar físico ou reservado.
+- `GET /api/v1/transfers` (filtros `status`, `centerId` como origem ou destino e `resourceId`) e `GET /api/v1/transfers/{id}`.
+- `TransferCommitmentService` soma as transferências `APROVADA` por destino/recurso e alimenta `committedIncoming` das necessidades.
+- Idempotência: `ProcessedOperationService.start` reserva a chave com `insert ... on conflict do nothing`. Chamadas simultâneas com a mesma chave aguardam a primeira e recebem o resultado como repetição. `action_type` passou a ser texto, sem constraint de check, para aceitar novas ações com `ddl-auto: update`.
+
+Pendências: aprovação, rejeição e cancelamento (etapa 9); permissões (etapa 11).
+
 ## Etapa 9 — Aprovação, rejeição e cancelamento
 
 1. Mapear eventos de transferência e integrá-los às operações processadas.

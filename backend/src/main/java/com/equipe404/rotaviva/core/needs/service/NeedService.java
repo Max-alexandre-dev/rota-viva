@@ -13,6 +13,7 @@ import com.equipe404.rotaviva.core.needs.exception.NeedNotFoundException;
 import com.equipe404.rotaviva.core.needs.mapper.NeedMapper;
 import com.equipe404.rotaviva.core.needs.repository.NeedRepository;
 import com.equipe404.rotaviva.core.resources.service.ResourceService;
+import com.equipe404.rotaviva.core.transfers.service.TransferCommitmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -37,6 +38,7 @@ public class NeedService {
     private final InventoryService inventoryService;
     private final CenterService centerService;
     private final ResourceService resourceService;
+    private final TransferCommitmentService commitmentService;
 
     @Transactional
     public NeedResponse create(NeedCreateRequest request) {
@@ -93,14 +95,12 @@ public class NeedService {
     private List<NeedResponse> toResponses(List<Need> needs) {
         Map<StockBalanceId, StockBalanceResponse> balances = inventoryService.findBalances(
                 needs.stream().map(need -> new StockBalanceId(need.getCenterId(), need.getResourceId())).toList());
+        Map<StockBalanceId, Integer> incoming = commitmentService.committedIncoming();
         return needs.stream().map(need -> {
-            StockBalanceResponse balance = balances.get(new StockBalanceId(need.getCenterId(), need.getResourceId()));
+            StockBalanceId id = new StockBalanceId(need.getCenterId(), need.getResourceId());
+            StockBalanceResponse balance = balances.get(id);
             return mapper.toResponse(need, calculator.calculate(balance.onHand(), balance.reserved(),
-                    committedIncoming(need), need.getTarget(), need.getMinimumReserve()));
+                    incoming.getOrDefault(id, 0), need.getTarget(), need.getMinimumReserve()));
         }).toList();
-    }
-
-    private int committedIncoming(Need need) {
-        return 0;
     }
 }

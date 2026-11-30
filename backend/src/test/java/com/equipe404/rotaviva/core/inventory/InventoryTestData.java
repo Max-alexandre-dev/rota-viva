@@ -15,6 +15,7 @@ public record InventoryTestData(JdbcTemplate jdbc, CenterRepository centers, Res
                                 CoordinatorRepository coordinators) {
 
     public void clean() {
+        jdbc.update("delete from transfers");
         jdbc.update("delete from needs");
         jdbc.update("delete from stock_movements");
         jdbc.update("delete from processed_operations");
@@ -36,6 +37,17 @@ public record InventoryTestData(JdbcTemplate jdbc, CenterRepository centers, Res
     public void setReserved(UUID centerId, UUID resourceId, int reserved) {
         jdbc.update("update stock_balance set reserved = ? where center_id = ? and resource_id = ?",
                 reserved, centerId, resourceId);
+    }
+
+    public void setOnHand(UUID centerId, UUID resourceId, int onHand) {
+        jdbc.update("insert into stock_balance (center_id, resource_id, on_hand, reserved, version) "
+                + "values (?, ?, 0, 0, 0) on conflict do nothing", centerId, resourceId);
+        jdbc.update("update stock_balance set on_hand = ? where center_id = ? and resource_id = ?",
+                onHand, centerId, resourceId);
+    }
+
+    public void setTransferStatus(UUID transferId, String status) {
+        jdbc.update("update transfers set status = ? where id = ?", status, transferId);
     }
 
     public int count(String table) {
