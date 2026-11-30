@@ -117,6 +117,18 @@ Pendências: política P03, retenção de `processed_operations`, permissões (e
 
 **Resultado esperado:** cálculos reproduzíveis, com déficit físico separado de quantidades já comprometidas para o destino.
 
+**Situação:** implementada em `core/needs`, com endpoints em `/api/v1/needs` (criação, listagem com filtros `centerId`/`resourceId` ordenada por prioridade, consulta e edição por `PUT`; contrato `1.4.0`).
+
+- Prioridade: enum `ALTA`, `MEDIA`, `BAIXA`.
+- Unicidade: `uk_needs_center_resource`; duplicidade retorna `409`, inclusive em criação concorrente.
+- Saldo: a necessidade tem FK composta para `stock_balance`. Ao criar, o saldo zerado é criado se não existir, por `InventoryService.ensureBalance`.
+- Centro e recurso não mudam na edição; meta, reserva mínima e prioridade são substituídas.
+- Reserva mínima: alterá-la não modifica `reserved` nem transferências aprovadas; vale apenas para novos compromissos. O indicador `belowMinimumReserve` mostra quando os compromissos existentes já deixam físico − reservado abaixo da nova reserva, sem invalidá-los.
+- Cálculos centralizados em `NeedCalculator` e devolvidos em `indicators`: `offerable`, `physicalDeficit`, `plannableDeficit` e `belowMinimumReserve`.
+- Remoção: nenhuma exclusão exposta.
+
+Pendências: `committedIncoming` é sempre 0 até as transferências aprovadas existirem (etapas 8 e 9); permissões (etapa 11).
+
 ## Etapa 8 — Sugestões e propostas de transferência
 
 **Depende de:** estoque, necessidades, centros e recursos.

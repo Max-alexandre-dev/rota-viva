@@ -23,10 +23,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Dono das regras de saldo: nenhuma outra funcionalidade altera {@code stock_balance} diretamente. */
 @Service
@@ -108,6 +110,19 @@ public class InventoryService {
             balances = balanceRepository.findAll(BALANCE_ORDER);
         }
         return balances.stream().map(mapper::toResponse).toList();
+    }
+
+    @Transactional
+    public void ensureBalance(UUID centerId, UUID resourceId) {
+        centerService.ensureExists(centerId);
+        resourceService.ensureExists(resourceId);
+        balanceRepository.insertIfAbsent(centerId, resourceId);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<StockBalanceId, StockBalanceResponse> findBalances(Collection<StockBalanceId> ids) {
+        return balanceRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(StockBalance::getId, mapper::toResponse));
     }
 
     private StockBalance lockBalance(StockBalanceId id) {
