@@ -36,7 +36,7 @@ public class ProcessedOperation {
     @Column(name = "entity_id")
     private UUID entityId;
 
-    @Column(name = "coordinator_id", updatable = false)
+    @Column(name = "coordinator_id", nullable = false, updatable = false)
     private Long coordinatorId;
 
     @Getter(AccessLevel.NONE)

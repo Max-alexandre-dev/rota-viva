@@ -12,11 +12,12 @@ public interface ProcessedOperationRepository extends JpaRepository<ProcessedOpe
 
     @Modifying
     @Query(value = """
-            insert into processed_operations (operation_id, action_type, request_hash, created_at)
-            values (:operationId, :actionType, :requestHash, current_timestamp)
+            insert into processed_operations (operation_id, action_type, coordinator_id, request_hash, created_at)
+            values (:operationId, :actionType, :coordinatorId, :requestHash, current_timestamp)
             on conflict do nothing
             """, nativeQuery = true)
     int insertIfAbsent(@Param("operationId") UUID operationId,
                        @Param("actionType") String actionType,
+                       @Param("coordinatorId") Long coordinatorId,
                        @Param("requestHash") String requestHash);
 }

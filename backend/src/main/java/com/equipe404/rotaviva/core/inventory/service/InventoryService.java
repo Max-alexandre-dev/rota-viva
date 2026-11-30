@@ -60,11 +60,12 @@ public class InventoryService {
      * a mesma chave com o mesmo comando devolve o resultado original sem novo lançamento.
      */
     @Transactional
-    public OperationResult<StockMovementResponse> registerMovement(UUID operationId, StockMovementRequest request) {
+    public OperationResult<StockMovementResponse> registerMovement(UUID operationId, Long coordinatorId,
+                                                                StockMovementRequest request) {
         centerService.ensureExists(request.centerId());
         resourceService.ensureExists(request.resourceId());
 
-        OperationCommand command = new OperationCommand(OperationAction.STOCK_MOVEMENT, Map.of(
+        OperationCommand command = new OperationCommand(OperationAction.STOCK_MOVEMENT, coordinatorId, Map.of(
                 "centerId", request.centerId(),
                 "resourceId", request.resourceId(),
                 "type", request.type(),

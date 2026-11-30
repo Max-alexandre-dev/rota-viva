@@ -57,11 +57,12 @@ public class TransferService {
     private final ProcessedOperationService operations;
 
     @Transactional
-    public OperationResult<TransferResponse> create(UUID operationId, TransferCreateRequest request) {
+    public OperationResult<TransferResponse> create(UUID operationId, Long coordinatorId,
+                                                   TransferCreateRequest request) {
         inventoryService.ensureBalance(request.originCenterId(), request.resourceId());
         inventoryService.ensureBalance(request.destinationCenterId(), request.resourceId());
 
-        OperationCommand command = new OperationCommand(OperationAction.TRANSFER_PROPOSAL, Map.of(
+        OperationCommand command = new OperationCommand(OperationAction.TRANSFER_PROPOSAL, coordinatorId, Map.of(
                 "originCenterId", request.originCenterId(),
                 "destinationCenterId", request.destinationCenterId(),
                 "resourceId", request.resourceId(),
@@ -78,8 +79,8 @@ public class TransferService {
     }
 
     @Transactional
-    public OperationResult<TransferResponse> approve(UUID operationId, UUID transferId) {
-        OperationCommand command = new OperationCommand(OperationAction.TRANSFER_APPROVAL,
+    public OperationResult<TransferResponse> approve(UUID operationId, Long coordinatorId, UUID transferId) {
+        OperationCommand command = new OperationCommand(OperationAction.TRANSFER_APPROVAL, coordinatorId,
                 Map.of("transferId", transferId));
         return decide(operationId, transferId, command, () -> {
             Transfer transfer = lockTransfer(transferId);
@@ -109,9 +110,9 @@ public class TransferService {
     }
 
     @Transactional
-    public OperationResult<TransferResponse> reject(UUID operationId, UUID transferId,
+    public OperationResult<TransferResponse> reject(UUID operationId, Long coordinatorId, UUID transferId,
                                                     TransferDecisionRequest request) {
-        OperationCommand command = new OperationCommand(OperationAction.TRANSFER_REJECTION,
+        OperationCommand command = new OperationCommand(OperationAction.TRANSFER_REJECTION, coordinatorId,
                 Map.of("transferId", transferId, "reason", request.reason()));
         return decide(operationId, transferId, command, () -> {
             Transfer transfer = lockTransfer(transferId);
@@ -121,9 +122,9 @@ public class TransferService {
     }
 
     @Transactional
-    public OperationResult<TransferResponse> cancel(UUID operationId, UUID transferId,
+    public OperationResult<TransferResponse> cancel(UUID operationId, Long coordinatorId, UUID transferId,
                                                     TransferDecisionRequest request) {
-        OperationCommand command = new OperationCommand(OperationAction.TRANSFER_CANCELLATION,
+        OperationCommand command = new OperationCommand(OperationAction.TRANSFER_CANCELLATION, coordinatorId,
                 Map.of("transferId", transferId, "reason", request.reason()));
         return decide(operationId, transferId, command, () -> {
             Transfer transfer = lockTransfer(transferId);

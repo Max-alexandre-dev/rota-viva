@@ -12,6 +12,7 @@ import com.equipe404.rotaviva.core.transfers.enums.TransferStatus;
 import com.equipe404.rotaviva.core.transfers.service.TransferService;
 import com.equipe404.rotaviva.core.transfers.service.TransferSuggestionService;
 import com.equipe404.rotaviva.infra.exception.ApiError;
+import com.equipe404.rotaviva.infra.security.CurrentCoordinator;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.enums.ParameterIn;
@@ -94,8 +95,9 @@ public class TransferController {
             @Parameter(in = ParameterIn.HEADER, required = true,
                     description = "UUID gerado pelo cliente para cada operação; reenviar o mesmo em novas tentativas")
             @RequestHeader(InventoryController.IDEMPOTENCY_KEY) UUID idempotencyKey,
+            @CurrentCoordinator Long coordinatorId,
             @Valid @RequestBody TransferCreateRequest request) {
-        OperationResult<TransferResponse> result = service.create(idempotencyKey, request);
+        OperationResult<TransferResponse> result = service.create(idempotencyKey, coordinatorId, request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(result.body().id())
@@ -128,8 +130,9 @@ public class TransferController {
     public ResponseEntity<TransferResponse> approve(
             @Parameter(in = ParameterIn.HEADER, required = true, description = IDEMPOTENCY_DESCRIPTION)
             @RequestHeader(InventoryController.IDEMPOTENCY_KEY) UUID idempotencyKey,
+            @CurrentCoordinator Long coordinatorId,
             @Parameter(description = "ID da transferência") @PathVariable UUID id) {
-        return respond(service.approve(idempotencyKey, id));
+        return respond(service.approve(idempotencyKey, coordinatorId, id));
     }
 
     @PostMapping("/transfers/{id}/reject")
@@ -149,8 +152,9 @@ public class TransferController {
             @Parameter(in = ParameterIn.HEADER, required = true, description = IDEMPOTENCY_DESCRIPTION)
             @RequestHeader(InventoryController.IDEMPOTENCY_KEY) UUID idempotencyKey,
             @Parameter(description = "ID da transferência") @PathVariable UUID id,
-            @Valid @RequestBody TransferDecisionRequest request) {
-        return respond(service.reject(idempotencyKey, id, request));
+            @Valid @RequestBody TransferDecisionRequest request,
+            @CurrentCoordinator Long coordinatorId) {
+        return respond(service.reject(idempotencyKey, coordinatorId, id, request));
     }
 
     @PostMapping("/transfers/{id}/cancel")
@@ -172,8 +176,9 @@ public class TransferController {
             @Parameter(in = ParameterIn.HEADER, required = true, description = IDEMPOTENCY_DESCRIPTION)
             @RequestHeader(InventoryController.IDEMPOTENCY_KEY) UUID idempotencyKey,
             @Parameter(description = "ID da transferência") @PathVariable UUID id,
-            @Valid @RequestBody TransferDecisionRequest request) {
-        return respond(service.cancel(idempotencyKey, id, request));
+            @Valid @RequestBody TransferDecisionRequest request,
+            @CurrentCoordinator Long coordinatorId) {
+        return respond(service.cancel(idempotencyKey, coordinatorId, id, request));
     }
 
     @GetMapping("/transfers/{id}/events")

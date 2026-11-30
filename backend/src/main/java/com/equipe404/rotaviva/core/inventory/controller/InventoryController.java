@@ -8,6 +8,7 @@ import com.equipe404.rotaviva.core.inventory.dto.StockMovementResponse;
 import com.equipe404.rotaviva.core.inventory.service.InventoryService;
 import com.equipe404.rotaviva.core.operations.dto.OperationResult;
 import com.equipe404.rotaviva.infra.exception.ApiError;
+import com.equipe404.rotaviva.infra.security.CurrentCoordinator;
 import com.equipe404.rotaviva.infra.pagination.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -105,9 +106,10 @@ public class InventoryController {
             @Parameter(in = ParameterIn.HEADER, required = true,
                     description = "UUID gerado pelo cliente para cada operação; reenviar o mesmo em novas tentativas")
             @RequestHeader(IDEMPOTENCY_KEY) UUID idempotencyKey,
+            @CurrentCoordinator Long coordinatorId,
             @Valid @RequestBody StockMovementRequest request) {
         OperationResult<StockMovementResponse> result =
-                service.registerMovement(idempotencyKey, request);
+                service.registerMovement(idempotencyKey, coordinatorId, request);
         return ResponseEntity.status(result.status())
                 .header(REPLAYED, String.valueOf(result.replayed()))
                 .body(result.body());

@@ -46,7 +46,7 @@ public class ProcessedOperationService {
     @Transactional(propagation = Propagation.MANDATORY)
     public <T> OperationStart<T> start(UUID operationId, OperationCommand command, Class<T> type) {
         String hash = hash(command);
-        boolean inserted = repository.insertIfAbsent(operationId, command.action().name(), hash) == 1;
+        boolean inserted = repository.insertIfAbsent(operationId, command.action().name(), command.authorId(), hash) == 1;
         ProcessedOperation operation = repository.findById(operationId)
                 .orElseThrow(() -> new IllegalStateException("Operação " + operationId + " não registrada"));
         if (inserted) {
@@ -76,6 +76,7 @@ public class ProcessedOperationService {
     String hash(OperationCommand command) {
         Map<String, Object> canonical = new TreeMap<>();
         canonical.put("action", command.action().name());
+        canonical.put("authorId", command.authorId());
         canonical.put("data", new TreeMap<>(command.data()));
         try {
             byte[] json = canonicalMapper.writeValueAsBytes(canonical);
