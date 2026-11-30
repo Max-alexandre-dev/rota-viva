@@ -63,7 +63,7 @@ Usa o **VS Code** com a extensão **Dev Containers** e prepare o Docker:
 - **Linux:** Docker Engine e Docker Compose, com acesso sem `sudo`.
 - **Windows:** Docker Desktop com WSL 2 e integração com sua distribuição habilitada. Abra o projeto pelo WSL com `code .` (extensão **WSL** no VS Code).
 
-Com o Docker ativo, abra a raiz do projeto no VS Code e use `Ctrl+Shift+P` → **Dev Containers: Reopen in Container**. Aguarde a instalação automática de Java, Maven, Node.js e das dependências; o PostgreSQL inicia junto com o ambiente.
+Com o Docker ativo, abra a raiz do projeto no VS Code e use `Ctrl+Shift+P` → **Dev Containers: Reopen in Container**. Aguarde a instalação automática de Java, Maven, Node.js e das dependências. O banco é remoto e as credenciais já estão no `.env` da raiz.
 
 Em dois terminais dentro do contêiner, execute:
 
