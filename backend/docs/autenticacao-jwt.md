@@ -4,7 +4,7 @@
 
 Usar Spring Security para autenticação e autorização, com access tokens JWT enviados no cabeçalho `Authorization: Bearer <token>`. Usar HTTPS fora do ambiente local.
 
-Este documento orienta a implementação; autenticação e dependências de segurança ainda não estão implementadas no back-end inspecionado. Seguir [clean-architecture.md](./clean-architecture.md) e o prefixo `/api/v1` definido em [swagger-api.md](./swagger-api.md).
+A opção adotada é a **autenticação local**, implementada na etapa 11 de [etapas-implementacao.md](./etapas-implementacao.md), que registra as decisões e pendências. Seguir [clean-architecture.md](./clean-architecture.md) e o prefixo `/api/v1` definido em [swagger-api.md](./swagger-api.md).
 
 ## Dependências
 
@@ -20,7 +20,7 @@ O Resource Server valida tokens, inclusive JWTs próprios; ele não cria automat
 
 - `infra/configuration/SecurityConfig`: `SecurityFilterChain`, regras de acesso, CORS e política de sessão.
 - `infra/security`: configuração de validação JWT, conversão de authorities e tratamento de falhas de segurança.
-- `core/auth/controller`, `service` e `dto`: autenticação local e emissão de tokens, somente se essa opção for adotada.
+- `core/coordinators` (`CoordinatorAuthService`): cadastro e login com emissão de tokens na autenticação local.
 - `core/coordinators`: cadastro e regras do coordenador; serviços concretos com `@Service`, sem interface obrigatória ou sufixo `Impl`.
 
 Manter configurações criptográficas em `infra`; não colocar regras de estoque ou permissões de negócio nos filtros.

@@ -213,12 +213,48 @@ Pendências: permissões nas consultas (etapa 11). `GET /api/v1/transfers` conti
 
 1. Definir autenticação local ou provedor externo conforme [autenticacao-jwt.md](autenticacao-jwt.md).
 2. Ajustar a modelagem e as entidades para credenciais ou vínculo externo, somente conforme a opção escolhida.
-3. Definir provisionamento inicial do coordenador sem abrir cadastro irrestrito.
+3. Definir como coordenadores entram no sistema (decidido: cadastro público com limite de tentativas).
 4. Configurar Spring Security, validação de assinatura, emissor, público e expiração do JWT.
 5. Implementar login e emissão somente se a autenticação for local; não criar emissão própria para substituir o provedor escolhido.
 6. Proteger endpoints e definir as permissões de cada ação, obtendo a autoria da identidade autenticada.
 7. Testar `401`, `403`, token inválido e acesso autorizado; documentar Bearer no Swagger.
 
 **Resultado esperado:** endpoints protegidos e identidade confiável para registrar operações. Proteger todos os endpoints criados nas etapas anteriores antes de publicá-los. Renovação e recuperação de senha entram apenas se incluídas no escopo.
+
+**Situação:** implementada com autenticação local (contrato `1.8.0`). A autenticação fica no módulo de coordenadores: cadastro e login devolvem o token.
+
+- `POST /api/v1/coordinators` (público): cadastra o coordenador (`name`, `email`, `password`) e responde `201` com `Location` e o mesmo corpo do login, já com o token. Resposta com `Cache-Control: no-store`.
+- `POST /api/v1/coordinators/login` (público): recebe `email` e `password` e devolve `accessToken`, `tokenType` (`Bearer`), `expiresIn` (segundos), `expiresAt` e o coordenador. Resposta com `Cache-Control: no-store`.
+  - Credenciais inválidas, e-mail inexistente ou coordenador sem senha: `401` com a mesma mensagem genérica. A senha é comparada mesmo quando o e-mail não existe, para não revelar contas pelo tempo de resposta.
+- `GET /api/v1/coordinators/me`: coordenador do token.
+- Token: JWT HS256 assinado com `JWT_SECRET` (mínimo de 32 caracteres; a aplicação não sobe sem ele). Claims `sub` (ID do coordenador em texto), `iss`, `aud`, `iat`, `nbf`, `exp` e `jti`, sem e-mail ou outros dados pessoais.
+  - Validade: `JWT_EXPIRATION` (padrão `1h`). Tolerância de relógio de 30 s.
+  - Sem refresh token: ao expirar, as rotas protegidas respondem `401` e o front-end deve voltar ao login.
+  - Validação: assinatura HS256, `exp` obrigatório, `nbf`, emissor (`JWT_ISSUER`, padrão `rota-viva-backend`), público (`JWT_AUDIENCE`, padrão `rota-viva-api`) e `sub` de coordenador existente.
+- Senhas: hash BCrypt via `DelegatingPasswordEncoder` (prefixo `{bcrypt}`), coluna `coordinators.password_hash`. Senha de 8 a 72 caracteres. A senha nunca é devolvida.
+- Sem administrador nem provisionamento: qualquer pessoa se cadastra em `POST /api/v1/coordinators`.
+- Limite de tentativas (`AuthAttemptGuard`, em memória):
+  - Login: 5 erros por e-mail ou 20 por IP em 15 min bloqueiam o login por 15 min, mesmo com senha correta. Um login bem-sucedido zera o contador do e-mail.
+  - Cadastro: 10 por IP por hora (toda tentativa com corpo válido conta, inclusive e-mail repetido).
+  - Resposta `429` com `Retry-After` (segundos) e `ApiError`. Configurável por `AUTH_LOGIN_*` e `AUTH_REGISTRATION_*`.
+- Cadastro de coordenadores: `POST /api/v1/coordinators` é público e exige `password`. A edição (`PUT`) exige token e não altera senha.
+- Autorização: todas as rotas exigem token, exceto cadastro e login de coordenador, Swagger (`/swagger-ui/**`, `/v3/api-docs/**`), `/error` e o console H2 quando habilitado. Qualquer coordenador autenticado executa qualquer ação; não há perfis.
+- Autoria: os controllers obtêm o coordenador com `@CurrentCoordinator` (claim `sub`) e o repassam aos serviços. `processed_operations.coordinator_id` é preenchido e obrigatório nas entidades, e o autor entra no hash do comando: a mesma `Idempotency-Key` usada por outro coordenador retorna `409`. Campos `coordinatorId` enviados no corpo são ignorados.
+- Erros da cadeia de segurança: `401` com `WWW-Authenticate: Bearer` e `ApiError` (`SecurityErrorHandler`); `403` preparado para futuras regras.
+- API sem sessão (`STATELESS`) e sem CSRF, pois o token vai apenas no cabeçalho `Authorization`, sem cookies. O front-end deve guardar o token em memória.
+- Swagger: esquema `bearerAuth` aplicado a todas as operações, exceto cadastro e login.
+- Testes: `SecurityIntegrationTest` com tokens assinados reais (cadastro com token, login, mensagem genérica, ausência de token, token malformado e `alg: none`, expirado, sem `exp`, assinatura, emissor, público e sujeito inválidos, autoria vinda do token, bloqueio por e-mail, por IP e de cadastros); `AttemptLimiterTest` cobre janela e bloqueio. Os demais testes de API autenticam com `AuthenticatedMockMvcConfig`.
+
+Pendências:
+
+- Limite de tentativas em memória: não é compartilhado entre instâncias e zera ao reiniciar. Com várias instâncias, migrar para Redis ou banco.
+- IP real atrás de proxy: o limite usa `getRemoteAddr()`. Atrás de proxy reverso, configurar `server.forward-headers-strategy` para não contar todos os clientes como um só IP.
+- O bloqueio por e-mail permite que alguém trave temporariamente o login de outra pessoa errando a senha dela.
+- Troca e recuperação de senha.
+- Revogação de tokens (logout no servidor).
+- Perfis ou permissões por centro, caso sejam definidos.
+- Rotação de `JWT_SECRET`: trocar o segredo invalida todos os tokens ativos.
+- Bancos já existentes: o `ddl-auto: update` adiciona `password_hash`, mas não torna `processed_operations.coordinator_id` `NOT NULL`. Registros anteriores continuam com autor nulo. Aplicar a restrição manualmente quando o histórico permitir.
+- O front-end ainda precisa das telas de cadastro e login, do envio do cabeçalho `Authorization` e do tratamento de `401`.
 
 O roteiro termina no escopo atual da modelagem. Voluntários, missões, retirada, recebimento e operação offline exigem etapas próprias e ampliação explícita do escopo.

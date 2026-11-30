@@ -17,6 +17,7 @@ erDiagram
         bigint id PK "GENERATED ALWAYS AS IDENTITY"
         varchar name
         varchar email UK
+        varchar password_hash "Hash BCrypt; nulo impede login"
         timestamptz created_at
     }
 
@@ -88,7 +89,7 @@ erDiagram
         uuid operation_id PK
         varchar action_type
         uuid entity_id "Referencia logica, sem FK"
-        bigint coordinator_id FK
+        bigint coordinator_id FK "Autor autenticado; obrigatorio"
         varchar request_hash
         integer response_status
         jsonb outcome
