@@ -2,6 +2,7 @@ package com.equipe404.rotaviva.core.operations.service;
 
 import com.equipe404.rotaviva.core.operations.dto.OperationCommand;
 import com.equipe404.rotaviva.core.operations.dto.OperationResult;
+import com.equipe404.rotaviva.core.operations.dto.OperationStart;
 import com.equipe404.rotaviva.core.operations.entity.ProcessedOperation;
 import com.equipe404.rotaviva.core.operations.exception.OperationKeyReusedException;
 import com.equipe404.rotaviva.core.operations.repository.ProcessedOperationRepository;
@@ -10,17 +11,14 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.databind.json.JsonMapper;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.Map;
-import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 
@@ -43,25 +41,20 @@ public class ProcessedOperationService {
                 .build();
     }
 
-    @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
-    public <T> Optional<OperationResult<T>> findReplay(UUID operationId, OperationCommand command, Class<T> type) {
-        return repository.findById(operationId).map(operation -> {
-            if (!operation.matches(command.action(), hash(command))) {
-                throw new OperationKeyReusedException(operationId);
-            }
-            T body = objectMapper.convertValue(operation.getOutcome(), type);
-            return new OperationResult<>(body, operation.getResponseStatus(), true);
-        });
-    }
-
     @Transactional(propagation = Propagation.MANDATORY)
-    public ProcessedOperation register(UUID operationId, OperationCommand command) {
-        try {
-            return repository.saveAndFlush(new ProcessedOperation(
-                    operationId, command.action(), hash(command)));
-        } catch (DataIntegrityViolationException exception) {
+    public <T> OperationStart<T> start(UUID operationId, OperationCommand command, Class<T> type) {
+        String hash = hash(command);
+        boolean inserted = repository.insertIfAbsent(operationId, command.action().name(), hash) == 1;
+        ProcessedOperation operation = repository.findById(operationId)
+                .orElseThrow(() -> new IllegalStateException("Operação " + operationId + " não registrada"));
+        if (inserted) {
+            return OperationStart.started(operation);
+        }
+        if (!operation.matches(command.action(), hash) || operation.getOutcome() == null) {
             throw new OperationKeyReusedException(operationId);
         }
+        T body = objectMapper.convertValue(operation.getOutcome(), type);
+        return OperationStart.replayed(new OperationResult<>(body, operation.getResponseStatus(), true));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

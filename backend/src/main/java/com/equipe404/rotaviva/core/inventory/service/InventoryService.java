@@ -13,7 +13,7 @@ import com.equipe404.rotaviva.core.inventory.repository.StockBalanceRepository;
 import com.equipe404.rotaviva.core.inventory.repository.StockMovementRepository;
 import com.equipe404.rotaviva.core.operations.dto.OperationCommand;
 import com.equipe404.rotaviva.core.operations.dto.OperationResult;
-import com.equipe404.rotaviva.core.operations.entity.ProcessedOperation;
+import com.equipe404.rotaviva.core.operations.dto.OperationStart;
 import com.equipe404.rotaviva.core.operations.enums.OperationAction;
 import com.equipe404.rotaviva.core.operations.service.ProcessedOperationService;
 import com.equipe404.rotaviva.core.resources.service.ResourceService;
@@ -26,7 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -75,19 +74,18 @@ public class InventoryService {
         // da mesma chave: a segunda só consulta a operação depois que a primeira for confirmada.
         StockBalance balance = lockBalance(balanceId);
 
-        Optional<OperationResult<StockMovementResponse>> replay =
-                operations.findReplay(operationId, command, StockMovementResponse.class);
-        if (replay.isPresent()) {
-            return replay.get();
+        OperationStart<StockMovementResponse> start =
+                operations.start(operationId, command, StockMovementResponse.class);
+        if (start.isReplay()) {
+            return start.replay();
         }
 
-        ProcessedOperation operation = operations.register(operationId, command);
         balance.adjustOnHand(request.quantity());
         StockMovement movement = movementRepository.saveAndFlush(
                 new StockMovement(balance.getId(), request.type(), request.quantity(), request.reason(), operationId));
 
         StockMovementResponse response = mapper.toResponse(movement, balance);
-        return operations.complete(operation, movement.getId(), CREATED, response);
+        return operations.complete(start.operation(), movement.getId(), CREATED, response);
     }
 
     /** Lista saldos, opcionalmente filtrados por centro e/ou recurso. Combinações sem saldo não aparecem. */
