@@ -1,5 +1,6 @@
 package com.equipe404.rotaviva.core.coordinators.mapper;
 
+import com.equipe404.rotaviva.core.coordinators.dto.CoordinatorCreateRequest;
 import com.equipe404.rotaviva.core.coordinators.dto.CoordinatorRequest;
 import com.equipe404.rotaviva.core.coordinators.dto.CoordinatorResponse;
 import com.equipe404.rotaviva.core.coordinators.entity.Coordinator;
@@ -15,7 +16,8 @@ public interface CoordinatorMapper {
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
-    Coordinator toEntity(CoordinatorRequest request);
+    @Mapping(target = "passwordHash", ignore = true)
+    Coordinator toEntity(CoordinatorCreateRequest request);
 
     void updateEntity(CoordinatorRequest request, @MappingTarget Coordinator coordinator);
 }
