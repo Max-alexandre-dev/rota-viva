@@ -9,6 +9,8 @@ mvn spring-boot:run
 # http://localhost:8080/api/health
 ```
 
+O Spring Boot DevTools reinicia a aplicação quando `target/classes` muda. No VS Code, salvar um `.java` já recompila (Java Extension Pack). Fora dele, ou após mudar mappers do MapStruct, rode `mvn compile` em outro terminal.
+
 ## API demonstrativa de transferências
 
 | Método | Rota | Resultado |

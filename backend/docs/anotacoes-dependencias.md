@@ -14,6 +14,7 @@ Reduzir código repetitivo com anotações, recursos do Java e bibliotecas adequ
 | PostgreSQL | Banco de dados | Declarado; schema gerado pelo Hibernate (`ddl-auto: update`) |
 | Spring Boot Starter Test | Testes com JUnit e Mockito | Declarado |
 | Lombok | Getters e construtores | Declarado, com processador configurado no `maven-compiler-plugin` |
+| Spring Boot DevTools | Reinício automático da aplicação ao recompilar, apenas em desenvolvimento | Declarado (`runtime`, `optional`); excluído do jar empacotado |
 | MapStruct | Conversão de entidades e DTOs em compilação | Declarado (1.6.3), com `lombok-mapstruct-binding` no processamento de anotações |
 
 Priorizar os recursos já disponíveis. Adotar Lombok para código mecânico e MapStruct quando a quantidade ou complexidade das conversões justificar. Este documento não instala dependências.

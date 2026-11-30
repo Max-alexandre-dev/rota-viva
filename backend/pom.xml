@@ -83,6 +83,14 @@
       <version>${springdoc.version}</version>
     </dependency>
 
+    <!-- Reinicio automatico em desenvolvimento (fora do jar empacotado) -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-devtools</artifactId>
+      <scope>runtime</scope>
+      <optional>true</optional>
+    </dependency>
+
     <!-- Testes -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
