@@ -8,6 +8,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/rota_viva
       DB_USERNAME: rota_viva
       DB_PASSWORD: rota_viva_dev
+      JWT_SECRET: segredo-de-desenvolvimento-nao-usar-em-producao-0123456789
     depends_on:
       postgres:
         condition: service_healthy
