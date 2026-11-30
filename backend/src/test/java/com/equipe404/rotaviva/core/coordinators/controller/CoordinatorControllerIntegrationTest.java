@@ -1,6 +1,5 @@
 package com.equipe404.rotaviva.core.coordinators.controller;
 
-import com.equipe404.rotaviva.core.centers.repository.CenterRepository;
 import com.equipe404.rotaviva.core.coordinators.entity.Coordinator;
 import com.equipe404.rotaviva.core.coordinators.repository.CoordinatorRepository;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -40,12 +39,9 @@ class CoordinatorControllerIntegrationTest {
     private ObjectMapper objectMapper;
     @Autowired
     private CoordinatorRepository repository;
-    @Autowired
-    private CenterRepository centerRepository;
 
     @BeforeEach
     void cleanDatabase() {
-        centerRepository.deleteAll();
         repository.deleteAll();
     }
 
