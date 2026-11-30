@@ -24,11 +24,16 @@ class OpenApiDocsTest {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("Rota Viva API"))
-                .andExpect(jsonPath("$.info.version").value("1.0.0"))
+                .andExpect(jsonPath("$.info.version").value("1.3.0"))
                 .andExpect(jsonPath("$.paths['/api/v1/coordinators'].post.operationId").value("createCoordinator"))
                 .andExpect(jsonPath("$.paths['/api/v1/coordinators/{id}'].put.responses['409']").exists())
                 .andExpect(jsonPath("$.paths['/api/v1/centers'].post.operationId").value("createCenter"))
                 .andExpect(jsonPath("$.paths['/api/v1/centers/{id}'].delete").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/v1/inventory'].get.operationId").value("listInventory"))
+                .andExpect(jsonPath("$.paths['/api/v1/stock-movements'].post.operationId").value("createStockMovement"))
+                .andExpect(jsonPath("$.paths['/api/v1/stock-movements'].post.parameters[?(@.name == 'Idempotency-Key')].required")
+                        .value(true))
+                .andExpect(jsonPath("$.paths['/api/v1/stock-movements'].post.responses['409']").exists())
                 .andExpect(jsonPath("$.components.schemas.ApiError").exists());
     }
 
