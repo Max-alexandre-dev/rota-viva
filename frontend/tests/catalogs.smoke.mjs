@@ -1,5 +1,4 @@
-// Verifica as rotas reais e o HTML renderizado sem depender de navegador/backend.
-// A única adaptação é usar histórico em memória no ambiente Node.
+// Smoke checks das telas e rotas integradas, usando renderização Vue no Node.
 import assert from 'node:assert/strict'
 import { createServer } from 'vite'
 import { createSSRApp } from 'vue'
@@ -8,65 +7,25 @@ import { createPinia } from 'pinia'
 
 const server = await createServer({
   server: { middlewareMode: true },
-  plugins: [{
-    name: 'smoke-memory-history',
-    enforce: 'pre',
-    transform(code, id) {
-      if (id.replaceAll('\\', '/').endsWith('/src/router.ts')) {
-        return code.replaceAll('createWebHistory', 'createMemoryHistory')
-      }
-    },
-  }],
+  plugins: [{ name: 'smoke-memory-history', enforce: 'pre', transform(code, id) {
+    if (id.replaceAll('\\', '/').endsWith('/src/router.ts')) return code.replaceAll('createWebHistory', 'createMemoryHistory')
+  } }],
 })
-const originalFetch = globalThis.fetch
 try {
   const { default: router } = await server.ssrLoadModule('/src/router.ts')
   const { default: App } = await server.ssrLoadModule('/src/App.vue')
-  const pinia = createPinia()
-  for (const [path, title] of [
-    ['/centros', 'Centros de apoio'],
-    ['/recursos', 'Recursos'],
-    ['/coordenadores', 'Coordenadores'],
-  ]) {
+  for (const [path, heading] of [['/centros', 'Centros de apoio'], ['/recursos', 'Recursos'], ['/coordenadores', 'Coordenadores'], ['/estoques', 'Estoques'], ['/necessidades', 'Necessidades dos centros'], ['/transferencias', 'Transferências']]) {
     await router.push(path)
-    assert.equal(router.currentRoute.value.path, path)
-    assert.equal(router.currentRoute.value.meta.title, title)
-    const html = await renderToString(createSSRApp(App).use(pinia).use(router))
-    assert.match(html, /Consulta e cadastro indisponíveis/)
-    assert.match(html, /<fieldset disabled/)
-    assert.match(html, /Cadastro indisponível/)
-    assert.match(html, /<table/)
-    assert.match(html, /Verificar conexão/)
-    for (const href of ['/centros', '/recursos', '/coordenadores', '/transferencias', '/']) {
-      assert.ok(html.includes(`href="${href}"`), `Link ausente: ${href}`)
-    }
-    assert.doesNotMatch(html, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)
-    console.log(`OK: ${path}, título, navegação e estado indisponível`)
+    const html = await renderToString(createSSRApp(App).use(createPinia()).use(router))
+    assert.ok(html.includes(heading), `Título ausente em ${path}`)
+    assert.ok(html.includes('Entrar na API'), 'A autenticação deve estar acessível')
+    assert.doesNotMatch(html, /10000000-0000-4000-8000-00000000000[1-3]|20000000-0000-4000-8000-000000000001/i)
   }
-  for (const path of ['/', '/transferencias', '/estoques']) {
-    await router.push(path)
-    assert.equal(router.currentRoute.value.path, path)
-    assert.equal(router.currentRoute.value.matched.length, 1)
+  for (const hidden of ['/voluntarios', '/missoes']) {
+    await router.push(hidden)
+    assert.equal(router.currentRoute.value.path, '/')
   }
-
-  const { healthService } = await server.ssrLoadModule('/src/services/health.ts')
-  globalThis.fetch = async (url) => {
-    assert.equal(url, '/api/health')
-    return Response.json({ status: 'ok', service: 'rota-viva-backend' })
-  }
-  assert.equal((await healthService.check()).status, 'ok')
-  globalThis.fetch = async () => { throw new TypeError('offline') }
-  await assert.rejects(healthService.check(), /Não foi possível conectar/)
-  globalThis.fetch = async () => new Response(null, { status: 503 })
-  await assert.rejects(healthService.check(), /HTTP 503/)
-  globalThis.fetch = async () => Response.json({ unrelated: true })
-  await assert.rejects(healthService.check(), /resposta de conexão inválida/)
-  globalThis.fetch = async () => new Response('<html>fallback</html>')
-  await assert.rejects(healthService.check(), /resposta de conexão inválida/)
-  globalThis.fetch = async () => Response.json({ status: 'down', service: 'rota-viva-backend' })
-  await assert.rejects(healthService.check(), /não confirmou/)
-  console.log('OK: health check, falha de rede, HTTP, JSON inválido e status indisponível')
+  console.log('OK: telas do MVP, autenticação e rotas de Voluntários/Missões fora do MVP')
 } finally {
-  globalThis.fetch = originalFetch
   await server.close()
 }

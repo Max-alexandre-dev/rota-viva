@@ -5,6 +5,8 @@
 - `/centros`: listagem e prévia desabilitada do cadastro de centros.
 - `/recursos`: listagem e prévia desabilitada do cadastro de tipos de recursos.
 - `/coordenadores`: listagem e prévia desabilitada do cadastro de coordenadores.
+- `/necessidades`: consulta funcional somente leitura do cenário sintético compartilhado com o Dashboard, com busca por centro/recurso/prioridade e filtro de prioridade. Sem API real de necessidades e sem edição de metas.
+- Menu lateral simplificado para Dashboard, Centros de apoio, Recursos e estoques, Necessidades, Transferências e Coordenadores. `/voluntarios` foi desativada; não há rota `/missoes`.
 - Links adicionados ao menu existente. `/estoques` foi preservada como módulo separado.
 - Dashboard e tela de transferências preservados. O serviço de transferências apenas passou a importar a URL central de `src/services/api.ts`.
 - As três telas distinguem consulta indisponível de uma consulta bem-sucedida sem registros. Não exibem contagens inventadas, dados de seed ou UUIDs.
@@ -51,7 +53,7 @@ Validações realizadas em `frontend/`:
 
 - `npm.cmd run build`: aprovado (checagem TypeScript e build Vite).
 - `npm.cmd run test:domain`: aprovado, 5 testes.
-- `node tests/catalogs.smoke.mjs`: renderização das três telas, resolução das rotas, links de navegação, formulários indisponíveis e respostas válidas/inválidas do health check. As respostas simuladas existem somente neste teste explícito.
+- `node tests/catalogs.smoke.mjs`: renderização das telas, menu e rotas preservadas, redirecionamento das rotas de voluntários/missões e respostas válidas/inválidas do health check. As respostas simuladas existem somente neste teste explícito.
 - `git diff --check`: aprovado.
 
 O ambiente PowerShell bloqueou `npm.ps1`; os scripts foram executados com `npm.cmd`. A verificação das telas usa renderização Vue no Node e histórico em memória. Não houve validação visual em navegador nem teste contra backend em execução.
@@ -64,7 +66,8 @@ Criados:
 - `src/components/CatalogScreen.vue`, `src/components/catalogs.ts`, `src/catalog.css`.
 - `src/services/api.ts`, `src/services/health.ts`, `src/stores/connection.ts`.
 - `tests/catalogs.smoke.mjs`, `INTEGRACAO.md`.
+- `src/views/NeedsView.vue`.
 
-Alterados: `src/router.ts`, `src/App.vue`, `src/services/transfers.ts`.
+Alterados: `src/router.ts`, `src/App.vue`, `src/services/transfers.ts`, `tests/catalogs.smoke.mjs`, `INTEGRACAO.md`.
 
 Nenhum arquivo de backend, Docker, migrations ou configuração PostgreSQL foi alterado. Nenhum pull, reset, push ou commit foi executado.

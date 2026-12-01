@@ -1,6 +1,7 @@
 // Estrutura visual baseada em backend/docs/modelagem-dados.md.
 // Não são DTOs REST: o checkout ainda não publica contratos para estes cadastros.
 export interface CatalogPresentation {
+  kind: 'centers' | 'resources' | 'coordinators'
   title: string
   description: string
   listTitle: string
@@ -12,6 +13,7 @@ export interface CatalogPresentation {
 }
 
 export const centersPresentation: CatalogPresentation = {
+  kind: 'centers',
   title: 'Centros de apoio',
   description: 'Consulte os pontos de apoio e organize o cadastro dos centros da rede.',
   listTitle: 'Centros da rede',
@@ -26,6 +28,7 @@ export const centersPresentation: CatalogPresentation = {
 }
 
 export const resourcesPresentation: CatalogPresentation = {
+  kind: 'resources',
   title: 'Recursos',
   description: 'Organize os tipos de recursos utilizados no abastecimento dos centros de apoio.',
   listTitle: 'Catálogo de recursos',
@@ -41,6 +44,7 @@ export const resourcesPresentation: CatalogPresentation = {
 }
 
 export const coordinatorsPresentation: CatalogPresentation = {
+  kind: 'coordinators',
   title: 'Coordenadores',
   description: 'Consulte os responsáveis pela coordenação das operações da rede.',
   listTitle: 'Coordenadores da rede',
