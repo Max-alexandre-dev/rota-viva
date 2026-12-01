@@ -9,6 +9,7 @@ Thumbs.db
 .env.*
 !.env.example
 !.env.*.example
+!frontend/.env.production
 # .env com o banco remoto e o JWT é versionado de propósito (competição).
 
 # frontend
@@ -27,3 +28,5 @@ frontend/.domain-tests/
 
 # generated assets
 *.tmp
+.vercel
+.env*
