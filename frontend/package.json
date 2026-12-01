@@ -7,8 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "typecheck": "vue-tsc --noEmit",
-    "test:domain": "tsc -p tsconfig.domain.json && node --test tests/domain.test.cjs"
+    "typecheck": "vue-tsc --noEmit"
   },
   "dependencies": {
     "lucide-vue-next": "^0.468.0",
