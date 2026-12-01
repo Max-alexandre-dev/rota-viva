@@ -37,13 +37,13 @@ O sistema permite:
 | Persistência planejada | PostgreSQL |
 | Gestão do desenvolvimento | Spec-Driven Development (SDD) · GitHub Issues · Pull Requests |
 
-O frontend incluído é um **protótipo de consulta com dados sintéticos locais**. O backend incluído inicia com um endpoint de saúde; **a integração real entre as camadas ainda está pendente**.
+O frontend consome a API REST do backend (`/api/v1`) com autenticação JWT. Veja [frontend/README.md](frontend/README.md).
 
 ## Estrutura do repositório
 
 ```text
 rota-viva/
-├── frontend/                 # Vue 3, componentes, domínio demonstrativo e testes
+├── frontend/                 # Vue 3 organizado por módulos (modules/, shared/)
 │   └── src/
 ├── backend/                  # Spring Boot / API REST (estrutura inicial)
 │   └── src/
@@ -75,7 +75,7 @@ cd /workspaces/rota-viva/backend && mvn spring-boot:run
 cd /workspaces/rota-viva/frontend && npm run dev
 ```
 
-Acesse o front-end em http://localhost:5173 e a API em http://localhost:8080/api/health. Para parar as aplicações, use `Ctrl+C` em cada terminal.
+Acesse o front-end em http://localhost:5173 e o Swagger em http://localhost:8080/swagger-ui.html. Para parar as aplicações, use `Ctrl+C` em cada terminal.
 
 ### Execução sem Dev Container
 
@@ -94,9 +94,9 @@ cd backend
 mvn spring-boot:run
 ```
 
-Endpoint inicial: `http://localhost:8080/api/health`.
+Swagger: `http://localhost:8080/swagger-ui.html`.
 
-Atenção: o frontend **não** está consumindo o backend ainda. Nenhum dado sintético deve ser confundido com uma operação real.
+O frontend exige login de coordenador; crie uma conta em `/cadastro`.
 
 ## Documentação e decisões
 
